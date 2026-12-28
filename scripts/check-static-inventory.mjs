@@ -13,6 +13,7 @@ const ignoredDirectories = new Set([
   'Init',
   'ios',
   'node_modules',
+  'vendor',
   'playwright-report',
   'test-results',
   '__BestPractice'

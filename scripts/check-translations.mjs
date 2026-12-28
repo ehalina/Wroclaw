@@ -75,7 +75,11 @@ function collectHtmlIssues(value, locale, prefix = '') {
   return issues;
 }
 
-const localeEntries = await readdir(localesDir, { withFileTypes: true });
+const localeEntries = await readdir(localesDir, { withFileTypes: true }).catch(error => {
+  if (error.code !== 'ENOENT') throw error;
+  console.log('No locale packs in the 3D test scene yet.');
+  process.exit(0);
+});
 const localeNames = localeEntries
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name)

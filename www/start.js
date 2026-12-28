@@ -1,0 +1,120 @@
+const canvas = document.getElementById('view');
+const status = document.getElementById('status');
+const toggle = document.getElementById('toggle');
+const stats = document.getElementById('stats');
+const retry = document.getElementById('retry');
+let scene;
+let frame = 0;
+let lastSample = 0;
+let frames = 0;
+let lost = false;
+let paused = false;
+let first = null;
+
+function message(text) {
+  status.querySelector('p').textContent = text;
+  status.hidden = false;
+  retry.hidden = false;
+  stats.hidden = toggle.hidden = true;
+  toggle.setAttribute('aria-expanded', 'false');
+  canvas.dataset.state = 'error';
+  stop();
+}
+
+function stop() {
+  cancelAnimationFrame(frame);
+  frame = lastSample = frames = 0;
+}
+
+function requestFrame() {
+  if (scene && !frame && !document.hidden && !lost && !paused) {
+    frame = requestAnimationFrame(draw);
+  }
+}
+
+function draw(now) {
+  frame = 0;
+  try {
+    const { calls, triangles } = scene.render();
+    if (lost || !calls || !triangles) throw new Error('Empty frame');
+    if (first === null) {
+      first = Math.round(performance.now());
+      document.getElementById('first').textContent = first + ' мс';
+    }
+    if (canvas.dataset.state !== 'ready') {
+      status.hidden = true;
+      toggle.hidden = false;
+      toggle.disabled = false;
+      canvas.dataset.state = 'ready';
+    }
+    if (!stats.hidden) {
+      if (!lastSample) lastSample = now;
+      else frames++;
+      if (frames === 0 || now - lastSample >= 500) {
+        const ms = frames ? (now - lastSample) / frames : 0;
+        document.getElementById('interval').textContent = ms ? ms.toFixed(1) + ' мс' : '…';
+        document.getElementById('buffer').textContent = canvas.width + ' × ' + canvas.height;
+        document.getElementById('calls').textContent = calls;
+        document.getElementById('triangles').textContent = triangles;
+        lastSample = now;
+        frames = 0;
+      }
+      requestFrame();
+    }
+  } catch {
+    message('Не удалось отрисовать сцену. Попробуйте перезапустить просмотр.');
+  }
+}
+
+// A fixed view needs another frame only on resize, resume or for measurement.
+function refresh() {
+  stop();
+  if (!scene || lost || paused || document.hidden) return;
+  scene.resize();
+  requestFrame();
+}
+
+retry.onclick = () => window.location.reload();
+toggle.onclick = () => {
+  stats.hidden = !stats.hidden;
+  toggle.setAttribute('aria-expanded', String(!stats.hidden));
+  stop();
+  requestFrame();
+};
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !stats.hidden) toggle.click();
+});
+document.addEventListener('visibilitychange', refresh);
+window.addEventListener('pagehide', event => {
+  paused = true;
+  stop();
+  if (!event.persisted) scene?.dispose();
+});
+window.addEventListener('pageshow', () => { paused = false; refresh(); });
+window.addEventListener('resize', refresh);
+canvas.addEventListener('webglcontextlost', event => {
+  event.preventDefault();
+  lost = true;
+  message('Соединение с графическим устройством прервано. Восстанавливаем сцену…');
+});
+
+async function start() {
+  try {
+    const context = canvas.getContext('webgl2', { antialias: true, alpha: false });
+    if (!context) {
+      message('Для просмотра площадки нужен WebGL 2. Проверьте поддержку 3D на устройстве.');
+      return;
+    }
+    const { createScene } = await import('./scene.js');
+    scene = createScene(canvas, context);
+    canvas.addEventListener('webglcontextrestored', () => {
+      lost = false;
+      refresh();
+    });
+    refresh();
+  } catch {
+    message('Не удалось загрузить 3D-сцену. Проверьте установку приложения.');
+  }
+}
+
+start();

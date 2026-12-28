@@ -53,6 +53,7 @@ build:
 	npm run build
 
 start:
+	node scripts/prepare-three.mjs
 	python3 -m http.server $(PORT) --bind 127.0.0.1 --directory www
 
 lint:

@@ -4,11 +4,15 @@
   "private": true,
   "description": "Interactive Tumski Island tour wrapped with Capacitor.",
   "scripts": {
+    "prebuild": "node scripts/prepare-three.mjs",
     "build": "node scripts/build-capacitor-web.mjs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "test": "node scripts/check-js-syntax.mjs && node scripts/check-static-inventory.mjs && node scripts/check-translations.mjs",
+    "pretest": "node scripts/prepare-three.mjs",
+    "test": "node scripts/check-js-syntax.mjs && node scripts/check-static-inventory.mjs && node scripts/check-translations.mjs && node --test tests/*.test.mjs",
+    "pretest:e2e": "node scripts/prepare-three.mjs",
     "test:e2e": "playwright test",
+    "pretest:e2e:ui": "node scripts/prepare-three.mjs",
     "test:e2e:ui": "playwright test --ui",
     "smoke": "npm run test && npm run test:e2e",
     "cap:sync": "npm run build && npx cap sync",
@@ -22,13 +26,15 @@
   "dependencies": {
     "@capacitor/android": "8.7.2",
     "@capacitor/core": "8.7.2",
-    "@capacitor/ios": "8.7.2"
+    "@capacitor/ios": "8.7.2",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@capacitor/cli": "8.7.2",
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.61.1",
     "eslint": "^10.6.0",
-    "globals": "^17.7.0"
+    "globals": "^17.7.0",
+    "pngjs": "7.0.0"
   }
 }

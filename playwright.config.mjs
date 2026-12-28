@@ -6,11 +6,13 @@ const baseURL = `http://${host}:${port}`;
 
 export default defineConfig({
   testDir: './tests',
+  testMatch: '**/*.spec.mjs',
   timeout: 30_000,
   expect: {
     timeout: 5_000
   },
   fullyParallel: false,
+  workers: 1,
   reporter: [['list']],
   use: {
     baseURL,
@@ -34,6 +36,12 @@ export default defineConfig({
       name: 'chromium-mobile',
       use: {
         ...devices['Pixel 5']
+      }
+    },
+    {
+      name: 'webkit-mobile',
+      use: {
+        ...devices['iPhone 13']
       }
     }
   ]

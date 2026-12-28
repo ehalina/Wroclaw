@@ -11,9 +11,7 @@ const ignored = [
   'Init/**',
   'project-context.md',
 
-  // Legacy integration file is not currently loaded by index.html and has
-  // module-export issues that belong to the SPA refactor stage.
-  'www/spa_integration.js'
+  'www/vendor/**'
 ];
 
 const baseRules = {

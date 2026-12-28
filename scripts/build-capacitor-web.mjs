@@ -1,6 +1,7 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkEntry } from './check-3d-entry.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const webRootDir = path.join(rootDir, 'www');
@@ -140,6 +141,7 @@ async function summarizeWebSource() {
   return { fileCount: files.length, totalBytes };
 }
 
+await checkEntry(webRootDir);
 await assertForbiddenRuntimePathsAbsent();
 await assertForbiddenRuntimePathsUnreferenced();
 assertPackageBudget(await summarizeWebSource());

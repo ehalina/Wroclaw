@@ -1,0 +1,71 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+:root {
+  font: 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #233940;
+  --edge: clamp(16px, 3vmin, 32px);
+  --top: calc(env(safe-area-inset-top, 0px) + var(--edge));
+  --right: calc(env(safe-area-inset-right, 0px) + var(--edge));
+}
+body { margin: 0; background: #d3dddb; }
+main, canvas { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+canvas { display: block; }
+header {
+  position: absolute;
+  top: var(--top);
+  left: calc(env(safe-area-inset-left, 0px) + var(--edge));
+  right: var(--right);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+  user-select: none;
+}
+.signature, #toggle, #stats, #status {
+  background: rgba(255, 253, 245, .91);
+  box-shadow: 0 3px 16px #2c343719, inset 0 0 0 1px #ffffff80;
+}
+.signature {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 17px 0 12px;
+  border-radius: 24px;
+}
+h1, h2, p, dl, dd { margin: 0; }
+h1 { font-size: 15px; font-weight: 600; letter-spacing: -.3px; }
+#build {
+  border-left: 1px solid #293a3f40;
+  padding-left: 11px;
+  font: 12px ui-monospace, Menlo, monospace;
+  color: #47575b;
+}
+button { border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid #bd682d; outline-offset: 3px; }
+#toggle { pointer-events: auto; display: grid; place-items: center; border-radius: 50%; width: 44px; height: 44px; }
+#toggle[aria-expanded=true], #retry { background: #21383f; color: #fffaf0; }
+#stats {
+  position: absolute;
+  right: var(--right);
+  top: calc(var(--top) + 54px);
+  width: min(282px, 88vw);
+  max-height: calc(100% - var(--top) - 65px - env(safe-area-inset-bottom, 0px));
+  overflow: auto;
+  border-radius: 18px;
+  padding: 17px 19px;
+  font-size: 13px;
+}
+h2 { font-size: 15px; margin-bottom: 12px; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 9px; }
+dd { text-align: right; font: 12px ui-monospace, Menlo, monospace; }
+#status {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: max-content; max-width: 85%; border-radius: 16px; padding: 18px 22px;
+  text-align: center; line-height: 1.45;
+}
+#retry { margin-top: 14px; padding: 10px 22px; border-radius: 24px; }
+@media (max-width: 350px) {
+  .signature { gap: 7px; padding: 0 12px; }
+  h1 { font-size: 14px; }
+}

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#adc5d0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'none'; form-action 'none'">
+  <title>Тумский остров 3D</title>
+  <link rel="icon" href="./gate.svg">
+  <link rel="stylesheet" href="./scene.css">
+  <script type="module" src="./start.js"></script>
+</head>
+<body>
+  <main>
+    <canvas aria-label="Тестовая площадка. Каменная арка и метровая рейка" id="view"></canvas>
+    <header>
+      <div class="signature">
+        <img src="./gate.svg" width="27" height="27" alt="">
+        <h1>Тумский остров</h1>
+        <span id="build">4.2.1</span>
+      </div>
+      <button id="toggle" type="button" aria-label="Показатели 3D" aria-controls="stats" aria-expanded="false" disabled>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 19V12 M9.3 19V5 M14.7 19V10 M20 19V7"/>
+        </svg>
+      </button>
+    </header>
+    <section id="stats" hidden>
+      <h2>Показатели 3D</h2>
+      <dl>
+        <dt>Первый кадр</dt><dd id="first"></dd>
+        <dt>Буфер</dt><dd id="buffer"></dd>
+        <dt>Кадр</dt><dd id="interval"></dd>
+        <dt>Вызовы отрисовки</dt><dd id="calls"></dd>
+        <dt>Треугольники</dt><dd id="triangles"></dd>
+      </dl>
+    </section>
+    <div id="status" role="status">
+      <p>Открываем площадку…</p>
+      <button type="button" id="retry" hidden>Повторить</button>
+    </div>
+    <noscript>Для просмотра сцены включите JavaScript.</noscript>
+  </main>
+</body>
+</html>
