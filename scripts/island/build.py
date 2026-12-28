@@ -14,7 +14,8 @@ import numpy as np
 import shapely as geo
 from shapely import affinity, box, Point, Polygon
 from geometry import Mesh, export, polygons, rings, coords, rectangle
-from landmarks import cathedral, holy_cross, bridge, STONE, SLATE, ROOF
+from cathedral import cathedral
+from landmarks import holy_cross, bridge, STONE, SLATE, ROOF
 from terrain import Terrain
 from streetscape import scenery
 
@@ -152,9 +153,7 @@ def houses(source, levels, island, terrain):
             else:
                 other.extend(outlines(p,1.3))
             if key=='CAA2':
-                cathedral(model,p,bottom)
-                # The western portal projects beyond the surveyed base.
-                fences.append(rectangle(75,-29.1,10.5,26,-.20))
+                fences.extend(cathedral(model,bottom,lambda x,z: terrain.height(x,z)-base))
             elif key=='C9F4':
                 holy_cross(model,p,bottom)
                 fences.extend([rectangle(-56,-127,58,14,.12),rectangle(-59,-127,14,36,.12)])

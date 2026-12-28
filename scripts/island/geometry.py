@@ -110,7 +110,7 @@ class Mesh:
 def export(path, groups):
     binary = bytearray()
     doc = dict(asset=dict(version="2.0", generator="Tumski / massing",
-                          copyright="GUGiK, Wrocław 0264, LoD1 2024 (CC BY 4.0), BDOT10k, NMT 2025-03-20. Adapted."),
+                          copyright="GUGiK, Wrocław 0264, LoD1 2024 (CC BY 4.0), BDOT10k, NMT, 3D Mesh and LiDAR 2025-03-20 (DFT.7201.010.2025). Retrieved 2026-12-28. Adapted geometry."),
                scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], bufferViews=[], accessors=[])
     def attribute(array, kind):
         data = array.tobytes()
@@ -152,6 +152,17 @@ def export(path, groups):
                 [int(n*3),*a.astype(float).round(3),*b.astype(float).round(3)]
                 for n,a,b in zip(counts,low,high)])
             indices = indices.reshape(-1,3)[order].ravel()
+            vertices,rgb = vertices[first],rgb[first]
+            primitive['indices'] = attribute(indices.astype('<u2' if len(first)<65536 else '<u4'),'SCALAR')
+        elif name == 'Cathedral':
+            # Reuse vertices on each flat face. Retain the crease at a jamb
+            # or roof ridge when the loader calculates the vertex normals.
+            # Compare before millimetre rounding, which perturbs narrow mouldings.
+            a,b,c = np.asarray(mesh.vertices).reshape(-1,3,3)[valid].transpose(1,0,2)
+            normals = np.cross(b-a,c-a)
+            normals /= np.maximum(np.linalg.norm(normals,axis=1)[:,None],1e-12)
+            keys = np.column_stack((vertices,rgb,normals.round(3).repeat(3,axis=0)))
+            _,first,indices = np.unique(keys,axis=0,return_index=True,return_inverse=True)
             vertices,rgb = vertices[first],rgb[first]
             primitive['indices'] = attribute(indices.astype('<u2' if len(first)<65536 else '<u4'),'SCALAR')
         channels = ((rgb[:,None] >> [16,8,0]) & 255) / 255

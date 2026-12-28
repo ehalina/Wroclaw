@@ -9,6 +9,17 @@ import { visibleGround } from './surfaces.js';
 
 const eyeHeight = 1.65;
 
+// Fixed inspection views, including the author's original direction in PLAN.md.
+const northX = 90.12530221466437, northZ = -75.04284682569686;
+const cathedralViews = new Map([
+  ['west', { ...views[0], pitch:.38 }],
+  ['portal', { x:60, z:-26, target:[70,-28], pitch:.48 }],
+  ['north', { x:northX, z:northZ, target:[northX+.25643957853772037,northZ+.8302976683817096],
+    pitch:Math.asin(.4948176678730189) }],
+  ['south', { x:111, z:-11, target:[91,-22], pitch:.38 }],
+  ['east', { x:175, z:-24, target:[157,-42], pitch:.35 }]
+]);
+
 // Only sample continuous frames. Waiting at a viewpoint, a pause and the
 // slower timer for ripples must never count against the device.
 export function pixelBudget() {
@@ -100,6 +111,11 @@ export async function createScene(canvas, context, requestFrame) {
     requestFrame();
   }
   visit(views[0]);
+  const inspection = cathedralViews.get(new URLSearchParams(location.search).get('katedra'));
+  if (inspection) {
+    if (facades) facades.visible = false;
+    visit(inspection);
+  }
   renderer.shadowMap.needsUpdate = true;
 
   function resize() {
