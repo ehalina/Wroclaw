@@ -56,7 +56,7 @@ header {
   pointer-events: none;
   user-select: none;
 }
-.signature, #toggle, #stats, #status {
+.signature, #sound, #toggle, #stats, #status {
   background: rgba(255, 253, 245, .91);
   box-shadow: 0 3px 16px #2c343719, inset 0 0 0 1px #ffffff80;
 }
@@ -78,8 +78,21 @@ h1 { font-size: 15px; font-weight: 600; letter-spacing: -.3px; }
 }
 button { border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
 button:focus-visible { outline: 3px solid #bd682d; outline-offset: 3px; }
-#toggle { pointer-events: auto; display: grid; place-items: center; border-radius: 50%; width: 44px; height: 44px; }
-#toggle[aria-expanded=true], #retry { background: #21383f; color: #fffaf0; }
+#sound { margin-right: 10px; }
+#sound[aria-pressed=false] .waves, #sound[aria-pressed=true] .muted { display: none; }
+#sound-error {
+  position: absolute;
+  top: calc(var(--top) + 56px);
+  right: var(--right);
+  background: #21383f;
+  color: #fffaf0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  pointer-events: none;
+  z-index: 1;
+}
+#sound, #toggle { pointer-events: auto; display: grid; place-items: center; border-radius: 50%; width: 44px; height: 44px; }
+#sound[aria-pressed=true], #toggle[aria-expanded=true], #retry { background: #21383f; color: #fffaf0; }
 #stats {
   position: absolute;
   right: var(--right);
@@ -190,4 +203,9 @@ dd { text-align: right; font: 12px ui-monospace, Menlo, monospace; }
   #open-map { padding: 0; margin-right: 7px; }
   #controls { font-size: 12px; }
 }
-@media (max-width: 390px) { #build { display: none; } }
+@media (max-width: 425px) { #build { display: none; } }
+@media (max-width: 360px) {
+  .signature img { display: none; }
+  .signature { padding: 0 10px; }
+  #sound { margin-right: 7px; }
+}

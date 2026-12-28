@@ -18,7 +18,7 @@ export async function checkEntry(root) {
     let pattern;
     switch (extname(name)) {
       case '.html':
-        pattern = /<(?:link|script|img)\b[^>]*?\s(?:href|src)\s*=\s*["']([^"']+)["']/gi;
+        pattern = /<(?:link|script|img|audio)\b[^>]*?\s(?:href|src)\s*=\s*["']([^"']+)["']/gi;
         break;
       case '.css':
         pattern = /url\(\s*["']?([^)"']+)["']?\s*\)/gi;

@@ -10,6 +10,10 @@ const copyResult = document.getElementById('copy-result');
 const copyText = document.getElementById('copy-text');
 let snapshot;
 let feedbackTimer;
+const sound = document.getElementById('sound');
+const ambient = document.getElementById('ambient');
+const soundError = document.getElementById('sound-error');
+let soundErrorTimer;
 let sampleX, sampleZ;
 let scene;
 let frame = 0;
@@ -19,13 +23,38 @@ let lost = false;
 let paused = false;
 let first = null;
 
+function setSound(enabled) {
+  sound.setAttribute('aria-pressed', String(enabled));
+  sound.title = enabled ? 'Выключить звук' : 'Включить звук';
+  soundError.hidden = true;
+  syncSound();
+}
+
+function syncSound() {
+  if (sound.getAttribute('aria-pressed') !== 'true' || paused || document.hidden) {
+    ambient.pause();
+    return;
+  }
+  if (ambient.error) ambient.load();
+  ambient.play().catch(error => {
+    if (error.name === 'AbortError') return;
+    setSound(false);
+    soundError.hidden = false;
+    clearTimeout(soundErrorTimer);
+    soundErrorTimer = setTimeout(() => { soundError.hidden = true; }, 3000);
+  });
+}
+
+sound.onclick = () => setSound(sound.getAttribute('aria-pressed') !== 'true');
+
 function message(text) {
   status.querySelector('p').textContent = text;
   status.hidden = false;
   retry.hidden = false;
   stats.hidden = toggle.hidden = true;
   mapDialog.close();
-  mapButton.disabled = true;
+  mapButton.disabled = sound.disabled = true;
+  setSound(false);
   toggle.setAttribute('aria-expanded', 'false');
   canvas.dataset.state = 'error';
   scene?.resetInput();
@@ -56,7 +85,7 @@ function draw(now) {
       status.hidden = true;
       toggle.hidden = false;
       toggle.disabled = false;
-      mapButton.disabled = false;
+      mapButton.disabled = sound.disabled = false;
       canvas.dataset.state = 'ready';
     }
     if (!stats.hidden) {
@@ -141,14 +170,15 @@ toggle.onclick = () => {
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !mapDialog.open && !stats.hidden) toggle.click();
 });
-document.addEventListener('visibilitychange', refresh);
+document.addEventListener('visibilitychange', () => { syncSound(); refresh(); });
 window.addEventListener('pagehide', event => {
   paused = true;
+  syncSound();
   scene?.resetInput();
   stop();
   if (!event.persisted) scene?.dispose();
 });
-window.addEventListener('pageshow', () => { paused = false; refresh(); });
+window.addEventListener('pageshow', () => { paused = false; syncSound(); refresh(); });
 window.addEventListener('resize', refresh);
 canvas.addEventListener('webglcontextlost', event => {
   event.preventDefault();

@@ -86,6 +86,22 @@ test('first frame, local resources, rotation and diagnostics', async ({page}) =>
   await expect(page.locator('#stats')).toBeHidden();
 });
 
+test('island ambience starts on demand, loops and stops', async ({page}) => {
+  await page.goto('/');
+  await ready(page);
+  const sound = page.getByRole('button', { name: 'Звуки острова' });
+  const audio = page.locator('#ambient');
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  await expect(audio).toHaveJSProperty('paused', true);
+  await expect(audio).toHaveJSProperty('loop', true);
+  await sound.click();
+  await expect.poll(() => audio.evaluate(el => el.currentTime)).toBeGreaterThan(0);
+  await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  await sound.click();
+  await expect(audio).toHaveJSProperty('paused', true);
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+});
+
 test('cold start with only the files in the local package', async ({page, context, browserName}) => {
   const root = new URL('../www/', import.meta.url);
   const origin = 'https://tumski.invalid';

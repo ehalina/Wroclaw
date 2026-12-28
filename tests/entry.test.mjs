@@ -8,6 +8,7 @@ import { checkEntry } from '../scripts/check-3d-entry.mjs';
 
 test('3D build includes the drawing code, style, icon and Three.js license', async () => {
   const files = await checkEntry(fileURLToPath(new URL('../www/', import.meta.url)));
+  assert(files.has('ambient.mp3'));
   assert(files.has('gate.svg') && files.has('vendor/three/LICENSE.txt'));
 });
 
