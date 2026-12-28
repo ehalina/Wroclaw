@@ -45,7 +45,7 @@ function slide(point, nearby) {
 }
 
 export function walk(point, yaw, right, forward, seconds, nearby, run = false) {
-  const distance = (run ? 13.2 : 4.4) * Math.min(seconds, .1);
+  const distance = (run ? 26.4 : 8.8) * Math.min(seconds, .1);
   // Never cross a wall between two collision checks, even on a slow sprint frame.
   const steps = Math.max(1, Math.ceil(distance / (clearance*.45)));
   const stride = distance / (steps * Math.max(1, Math.hypot(right, forward)));

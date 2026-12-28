@@ -266,9 +266,9 @@ test('Shift runs, releasing it walks, map pauses and relocates to the river', as
   await page.keyboard.down('KeyW');
   await expect.poll(speed).toBeGreaterThan(1);
   await page.keyboard.down('ShiftLeft');
-  await expect.poll(speed).toBeGreaterThan(6);
+  await expect.poll(speed).toBeGreaterThan(12);
   await page.keyboard.up('ShiftLeft');
-  await expect.poll(speed).toBeLessThan(4.8);
+  await expect.poll(speed).toBeLessThan(9.6);
   expect(await speed()).toBeGreaterThan(0);
   await page.keyboard.press('KeyM');
   const map = page.getByRole('dialog');

@@ -14,7 +14,7 @@ test('walking and running keep horizontal speed at 30 and 60 fps in all directio
       for (const [x,z] of [[1,0],[1,1],[0,-1],[-1,1]]) {
         const pos = {x:0,y:1.65,z:0};
         for (let i=0; i<fps; i++) walk(pos, Math.PI/3, x,z,1/fps,empty,run);
-        assert(Math.abs(Math.hypot(pos.x,pos.z) - (run ? 13.2 : 4.4)) < 1e-6);
+        assert(Math.abs(Math.hypot(pos.x,pos.z) - (run ? 26.4 : 8.8)) < 1e-6);
         assert.equal(pos.y,1.65);
       }
     }
@@ -37,7 +37,7 @@ function follow(route) {
     const yaw = Math.atan2(pos.x-x,pos.z-z);
     const length = Math.hypot(pos.x-x,pos.z-z);
     const steps = Math.ceil(length/.55);
-    for (let i=0;i<steps;i++) walk(pos,yaw,0,1,length/steps/13.2,nearby,true);
+    for (let i=0;i<steps;i++) walk(pos,yaw,0,1,length/steps/26.4,nearby,true);
     assert(Math.hypot(pos.x-x,pos.z-z)<.002, 'blocked on approach to ' + [x,z]);
   }
 }
@@ -72,7 +72,7 @@ test('all map starts are clear and sprinting stops at the portal, the bridge and
     const pos = {x,z};
     const yaw = Math.atan2(x-target[0],z-target[1]);
     // At the river the walker can keep sliding along a curved bank.
-    for (let step=0; step<frames; step++) walk(pos,yaw,0,1,.05,nearby,true);
+    for (let step=0; step<frames; step++) walk(pos,yaw,0,1,.025,nearby,true);
     assert(limit(pos),JSON.stringify({i,pos}));
   }
 });
