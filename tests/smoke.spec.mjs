@@ -107,6 +107,33 @@ test('first frame, local resources, rotation and diagnostics', async ({page}) =>
   await expect(page.locator('#stats')).toBeHidden();
 });
 
+test('local paving and leaves load once, pond ripples move with the camera at rest', async ({page}) => {
+  const textures = [], errors = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/environment/')) textures.push(path.split('/').pop());
+  });
+  page.on('console', message => {
+    if (message.type()==='error') errors.push(message.text());
+  });
+  await page.goto('/');
+  await ready(page);
+  await page.locator('#open-map').click();
+  await page.locator('#viewpoints button[data-point="Б"]').click();
+  await expect(page.locator('#island-map')).toBeHidden();
+  const {width,height} = page.viewportSize();
+  const water = () => page.screenshot({ scale:'css',caret:'initial',clip:{
+    x:Math.floor(width*.37), y:Math.floor(height*.66), width:90, height:38
+  }});
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  // Check shader compilation before the screenshot helper tries to inject
+  // its own inline stylesheet, which our CSP blocks in Playwright WebKit.
+  expect(errors).toEqual([]);
+  const initial = await water();
+  await expect.poll(async () => initial.equals(await water())).toBe(false);
+  expect(textures.sort()).toEqual(['canopy.webp','lawn.webp','stone.webp']);
+});
+
 test('island ambience starts on demand, loops and stops', async ({page}) => {
   await page.goto('/');
   await ready(page);

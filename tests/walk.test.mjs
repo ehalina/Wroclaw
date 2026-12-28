@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createWalls, walk } from '../www/walk.js';
+import { createWalls, islandWalls, walk } from '../www/walk.js';
 import { views } from '../www/island.js';
 import { groundHeight } from '../www/terrain.js';
 
 const map = JSON.parse(readFileSync(new URL('../www/island.json',import.meta.url)));
-const nearby = createWalls(map.barriers);
+const nearby = islandWalls(map);
 const empty = createWalls([]);
 
 test('walking and running keep horizontal speed at 30 and 60 fps in all directions', () => {

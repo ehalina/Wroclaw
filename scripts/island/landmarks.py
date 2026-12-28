@@ -106,7 +106,9 @@ def holy_cross(m, base, bottom):
 def bridge(group, line, width, tumski, terrain):
     mesh = Mesh()
     deck = line.buffer(width/2,cap_style='flat')
-    mesh.prism(deck,-.22 if width<=2 else -.65,.03,0x786D69,0xCCB7A2)
+    paving = 0xCCB7A2
+    group.surface_ids = {paving:1}
+    mesh.prism(deck,-.22 if width<=2 else -.65,.03,0x786D69,paving)
     a, b = line.coords[0][:2],line.coords[-1][:2]
     length = math.dist(a,b)
     angle = math.atan2(b[1]-a[1],b[0]-a[0])

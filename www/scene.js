@@ -1,19 +1,41 @@
 import { textureBytes } from './diagnostics.js';
 import * as THREE from './vendor/three/three.module.js';
 import { loadIsland, views } from './island.js';
-import { createWalls } from './walk.js';
+import { islandWalls } from './walk.js';
 import { createControls } from './controls.js';
 import { loadAtlas, createFacades, inspectFacade } from './facades.js';
 import { groundHeight } from './terrain.js';
+import { visibleGround } from './surfaces.js';
 
 const eyeHeight = 1.65;
+
+// Only sample continuous frames. Waiting at a viewpoint, a pause and the
+// slower timer for ripples must never count against the device.
+export function pixelBudget() {
+  const limits=[540000,900000,1440000];
+  let tier=2,slow=0,fast=0,last;
+  return {
+    get pixels(){ return limits[tier]; },
+    sample(now,continuous) {
+      const gap=now-last;
+      last=continuous ? now : undefined;
+      slow=continuous && gap>42 && gap<750 ? slow+1 : 0;
+      fast=continuous && gap>0 && gap<20 ? fast+1 : 0;
+      if (slow>=6 && tier>0) tier=gap>75 ? 0 : tier-1;
+      else if (fast>=180 && tier<2) tier++;
+      else return false;
+      slow=fast=0;
+      return true;
+    }
+  };
+}
 
 function morningSky(sun) {
   const sky = new THREE.SphereGeometry(1200, 72, 48);
   const position = sky.getAttribute('position');
   const colors = [];
   const direction = new THREE.Vector3();
-  const zenith = new THREE.Color(0x518eb6);
+  const zenith = new THREE.Color(0x437fae);
   const horizon = new THREE.Color(0xffe7bd);
   const glow = new THREE.Color(0xffc56d);
   for (let i = 0; i < position.count; i++) {
@@ -21,7 +43,7 @@ function morningSky(sun) {
     const altitude = Math.min(1, Math.max(0, direction.y * 1.48));
     const light = Math.max(0, direction.dot(sun));
     const color = horizon.clone().lerp(zenith, Math.pow(altitude, .39));
-    color.lerp(glow, light ** 14 * .65).add(glow.clone().multiplyScalar(light ** 78 * .86));
+    color.lerp(glow,light**22*.49).add(glow.clone().multiplyScalar(light**85*.84));
     colors.push(color.r, color.g, color.b);
   }
   sky.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -31,22 +53,27 @@ function morningSky(sun) {
 }
 
 export async function createScene(canvas, context, requestFrame) {
-  const [{ model, map }, atlas] = await Promise.all([loadIsland(),loadAtlas()]);
+  const [{ model, map, water, scenery, maps }, atlas] = await Promise.all([loadIsland(),loadAtlas()]);
   const facades = atlas && createFacades(atlas,map);
   const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
+  renderer.info.autoReset = false;
   const scene = new THREE.Scene();
+  const selectGround = visibleGround(model.getObjectByName('Ground').geometry);
+  // Both the eye and the reflected view pass through this hook.
+  scene.onBeforeRender = (_renderer,_scene,eye) => selectGround(eye);
   const camera = new THREE.PerspectiveCamera(70, 1, .12, 1500);
   camera.rotation.order = 'YXZ';
 
-  const sunlight = new THREE.DirectionalLight(0xffdeaa, 3.15);
-  sunlight.position.set(290, 420, 620);
+  const sunlight = new THREE.DirectionalLight(0xffdda7, 4.1);
+  const sunVector = new THREE.Vector3(365,270,391);
+  sunlight.position.copy(sunVector);
   sunlight.castShadow = true;
-  Object.assign(sunlight.shadow.camera, { left: -425, right: 420, top: 360, bottom: -300, near: 10, far: 1530 });
+  Object.assign(sunlight.shadow.camera, { left:-81, right:81, top:81, bottom:-81, near:20, far:920 });
   sunlight.shadow.camera.updateProjectionMatrix();
   const shadowSize = Math.min(2048, renderer.capabilities.maxTextureSize);
   sunlight.shadow.mapSize.set(shadowSize, shadowSize);
-  sunlight.shadow.normalBias = .18;
-  sunlight.shadow.bias = -.00028;
+  sunlight.shadow.normalBias = .05;
+  sunlight.shadow.bias = -.000075;
   renderer.shadowMap.enabled = true;
   // The iOS simulator lost the entire sunlit patch with PCF filtering.
   renderer.shadowMap.type = THREE.BasicShadowMap;
@@ -55,9 +82,13 @@ export async function createScene(canvas, context, requestFrame) {
   const bounce = new THREE.DirectionalLight(0xffd7a3, .72);
   bounce.position.set(-5, 3, -2);
   scene.fog = new THREE.Fog(0xffe8c6, 28, 430);
-  scene.add(sky, model, sunlight, bounce, new THREE.HemisphereLight(0xd3e4ff, 0xffe0c3, 1.76));
+  scene.add(sky,model,scenery.group,sunlight,sunlight.target,bounce,
+    new THREE.HemisphereLight(0xd3e4ff,0xffe0c3,1.76));
   if (facades) scene.add(facades);
-  const controls = createControls(canvas, camera, createWalls(map.barriers), requestFrame);
+  const walls = islandWalls(map);
+  const budget = pixelBudget();
+  const controls = createControls(canvas,camera,walls,requestFrame);
+  let waveTimer, screensVisible;
   function stand(x,z) {
     camera.position.set(x, groundHeight(map.terrain,x,z)+eyeHeight, z);
   }
@@ -74,7 +105,7 @@ export async function createScene(canvas, context, requestFrame) {
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1_440_000 / (w * h)));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(budget.pixels / (w * h)));
     renderer.setDrawingBufferSize(w, h, dpr);
     camera.aspect = w / h;
     camera.fov = camera.aspect < 1 ? 80 : 71;
@@ -86,10 +117,11 @@ export async function createScene(canvas, context, requestFrame) {
     get elevation() { return map.terrain.datum + camera.position.y - eyeHeight; },
     inspect(point) { return inspectFacade(facades, model, camera, point); },
     resetInput: controls.reset,
-    restore() { renderer.shadowMap.needsUpdate = true; },
+    restore() { renderer.shadowMap.needsUpdate = true; water.invalidate(); },
     resources() {
       const shadow = sunlight.shadow.map;
-      const textures = new Set([shadow?.texture, shadow?.depthTexture].filter(Boolean));
+      const textures = new Set([shadow?.texture, shadow?.depthTexture, ...Object.values(maps),
+        ...water.textures].filter(t=>t && renderer.properties.has(t)));
       scene.traverse(mesh => {
         const map = mesh.material?.map;
         if (map && renderer.properties.has(map)) textures.add(map);
@@ -101,18 +133,38 @@ export async function createScene(canvas, context, requestFrame) {
         renderPixelRatio: renderer.getPixelRatio()
       };
     },
-    render() {
-      if (controls.advance()) requestFrame();
+    render(measuring) {
+      clearTimeout(waveTimer);
+      const moving=controls.advance();
+      if (budget.sample(performance.now(),moving || measuring)) resize();
+      if (moving) requestFrame();
       stand(camera.position.x,camera.position.z);
       sky.position.copy(camera.position);
-      renderer.render(scene, camera);
+      const {x,z}=camera.position;
+      if (scenery.refresh(x,z)) {
+        sunlight.target.position.set(x,0,z);
+        sunlight.position.copy(sunlight.target.position).add(sunVector);
+        renderer.shadowMap.needsUpdate=true;
+      }
+      renderer.info.reset();
+      const active=water.update(renderer,scene,camera,renderer.shadowMap.needsUpdate ||
+        screensVisible!==facades?.visible);
+      screensVisible=facades?.visible;
+      renderer.render(scene,camera);
+      if (active && !moving && !measuring && !document.querySelector('dialog[open]')) {
+        waveTimer=setTimeout(requestFrame,45);
+      }
       return renderer.info.render;
     },
     dispose() {
+      clearTimeout(waveTimer);
+      water.dispose();
+      for (const map of Object.values(maps)) map.dispose();
       controls.dispose();
       facades?.material.map.dispose();
       scene.traverse(mesh => {
         if (!mesh.isMesh) return;
+        if (mesh.isInstancedMesh) mesh.dispose();
         mesh.geometry.dispose();
         mesh.material.dispose();
       });

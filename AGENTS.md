@@ -17,6 +17,8 @@
 
 Для оформления 3D-зданий Тумского острова используйте проектный скилл [`$skin-building`](.agents/skills/skin-building/SKILL.md) и [руководство по стилю Storywalk](docs/tumski-3d/STYLE.md).
 
+В [окружении острова](docs/tumski-3d/04-implementation.md#окружение-острова) атрибут `_SURFACE` и границы участков GLB связаны с `www/surfaces.js`. Расстановку деревьев, фонарей и оград хранит `island.json → decor`. Источник разметки — [экспортёр](scripts/island/streetscape.py). Отрисовка и столкновения используют одни координаты. [Исходники текстур и команды упаковки](non_runtime_assets/environment/README.md) лежат вне веб-пакета.
+
 ### Required Reading (in order):
 1. **SECURITY.md** - Security requirements and practices (READ FIRST!)
 2. **ARCHITECTURE.md** - System architecture and technical decisions

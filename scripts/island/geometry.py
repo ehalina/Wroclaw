@@ -114,7 +114,7 @@ def export(path, groups):
                scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], bufferViews=[], accessors=[])
     def attribute(array, kind):
         data = array.tobytes()
-        target = 34963 if kind=='SCALAR' else 34962
+        target = 34963 if kind=='SCALAR' and array.dtype.kind=='u' else 34962
         doc['bufferViews'].append(dict(buffer=0, byteOffset=len(binary), byteLength=len(data), target=target))
         binary.extend(data)
         binary.extend(bytes(-len(data) % 4))
@@ -139,6 +139,19 @@ def export(path, groups):
             # curbs and quay walls. Three.js averages normals at shared vertices.
             _,first,indices = np.unique(np.column_stack((vertices,rgb)),axis=0,
                                         return_index=True,return_inverse=True)
+            # Keep whole triangles in 48 m cells. Bounds include all three
+            # vertices, including long diagonals crossing into adjacent cells.
+            triangles = vertices.reshape(-1,3,3)
+            cells = np.floor(triangles.mean(axis=1)[:,[0,2]] / 48).astype(int)
+            _,ids,counts = np.unique(cells, axis=0, return_inverse=True, return_counts=True)
+            order = np.argsort(ids.ravel(),kind='stable')
+            offsets = np.cumsum(counts)-counts
+            low = np.minimum.reduceat(triangles.min(axis=1)[order],offsets)
+            high = np.maximum.reduceat(triangles.max(axis=1)[order],offsets)
+            primitive['extras'] = dict(cells=[
+                [int(n*3),*a.astype(float).round(3),*b.astype(float).round(3)]
+                for n,a,b in zip(counts,low,high)])
+            indices = indices.reshape(-1,3)[order].ravel()
             vertices,rgb = vertices[first],rgb[first]
             primitive['indices'] = attribute(indices.astype('<u2' if len(first)<65536 else '<u4'),'SCALAR')
         channels = ((rgb[:,None] >> [16,8,0]) & 255) / 255
@@ -146,6 +159,9 @@ def export(path, groups):
         colors = np.column_stack((linear, np.ones(len(linear))))
         primitive['attributes'] = dict(POSITION=attribute(vertices,'VEC3'),
                                        COLOR_0=attribute(np.rint(colors*255).astype('u1'),'VEC4'))
+        if hasattr(mesh, 'surface_ids'):
+            tags = np.array([mesh.surface_ids.get(c,0) for c in rgb.tolist()], dtype='<f4')
+            primitive['attributes']['_SURFACE'] = attribute(tags,'SCALAR')
         idx = len(doc['nodes'])
         doc['scenes'][0]['nodes'].append(idx)
         doc['nodes'].append(dict(name=name, mesh=idx))

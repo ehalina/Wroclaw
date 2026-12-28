@@ -12,10 +12,11 @@ import zipfile
 
 import numpy as np
 import shapely as geo
-from shapely import affinity, box, Point, LineString, Polygon
-from geometry import Mesh, export, polygons, rings, coords, rectangle, radial
+from shapely import affinity, box, Point, Polygon
+from geometry import Mesh, export, polygons, rings, coords, rectangle
 from landmarks import cathedral, holy_cross, bridge, STONE, SLATE, ROOF
 from terrain import Terrain
+from streetscape import scenery
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'artifacts/tumski-3d/4.2.4/raw'
@@ -197,59 +198,15 @@ def ground(source, land, streets, foot, terrain):
     green = [geo.union_all([p for p,d in features(source,name)]).intersection(land)
              for name in ['PTTR_A','PTLZ_A']]
     park = geo.union_all(green).simplify(.26)
-    m = terrain.ground(land, [(streets,0xBEAEA1),(streets.buffer(.18,quad_segs=2),0xE8D9C1),
-                              (foot,0xDBCCAF),(park,0xB9BF89)])
+    # Layer order doubles as the per-vertex material ID (0 = courtyard).
+    layers = [(streets.buffer(-.24,quad_segs=2),0xBEAEA1), (streets,0x948778),
+              (streets.buffer(.21,quad_segs=2),0xE8D9C1), (foot,0xDBCCAF),
+              (park,0xB9BF89), (streets.buffer(1.76,quad_segs=2)
+               .difference(streets.buffer(.85,quad_segs=2)),0xD5C9B6)]
+    m = terrain.ground(land, layers)
+    m.surface_ids = {color:i for i,(_,color) in enumerate(layers,1)}
+    m.surface_ids[0xA38A77] = 7  # quay walls
     return m,park,green[1]
-
-
-def accents(island, houses, streets, foot, park, woods, lamps, terrain):
-    m = Mesh()
-    free = island.buffer(-1).difference(houses.buffer(1))
-    iron = 0x4D5451
-    for p in lamps:
-        if not free.contains(p):
-            continue
-        x,z = p.x,p.y
-        y = terrain.height(x,z)
-        m.prism(radial(x,z,.17,6),y-.12,y+.41,iron)
-        m.taper(x,z,y+.41,y+3.43,.094,.052,iron,6)
-        m.taper(x,z,y+3.43,y+3.57,.08,.28,iron,4)
-        m.taper(x,z,y+3.57,y+4.11,.22,.33,0xF9DF9F,4)
-        m.taper(x,z,y+4.11,y+4.4,.4,.01,iron,4)
-    # The planting is illustrative. Keep paths and the cathedral sightline open.
-    sites = free.intersection(park).difference(streets.buffer(3)).difference(foot.buffer(1.7))
-    sites = sites.difference(box(45,-77,195,17))
-    rng = random.Random(77)
-    geo.prepare(sites)
-    geo.prepare(woods)
-    for i in range(-210,430,10):
-        for j in range(-350,186,10):
-            x,z = i+rng.uniform(-3,3),j+rng.uniform(-3,3)
-            if not geo.contains_xy(sites,x,z):
-                continue
-            if not geo.contains_xy(woods,x,z) and rng.random()>.35:
-                continue
-            h = rng.uniform(5.7,12)
-            r = rng.uniform(1.45,3.8)
-            tone = rng.choice([0x99A274,0xB9B480,0xA5AD79,0x859981,0xA0AA87])
-            y = terrain.height(x,z)
-            m.taper(x,z,y-.12,y+h*.54,.17,.1,0x7F6B58,5)
-            m.taper(x,z,y+h*.32,y+h*.57,.1,r,tone,6)
-            m.taper(x,z,y+h*.57,y+h*.87,r,r*.75,tone,6)
-            m.taper(x,z,y+h*.87,y+h,r*.75,.002,tone,6)
-    far_park = park.difference(island)
-    for i in range(-440,445,13):
-        x,z = i+2, i*.38+230
-        strip = far_park.intersection(LineString([(x,z-90),(x,z+100)]))
-        if strip.length<6:
-            continue
-        tree = strip.interpolate(.48,normalized=True)
-        h = rng.uniform(8,15)
-        y = terrain.height(tree.x,tree.y)
-        m.taper(tree.x,tree.y,y-.16,y+h*.6,.24,.14,0x645344,5)
-        m.taper(tree.x,tree.y,y+h*.26,y+h*.67,.22,4.2,0x85956F,6)
-        m.taper(tree.x,tree.y,y+h*.67,y+h,4.2,.01,0x95A879,6)
-    return m
 
 
 def build(b1, b3):
@@ -263,7 +220,8 @@ def build(b1, b3):
     meshes, blocks, other, buildings = houses(b3,heights(b1),island,terrain)
     meshes['Ground'],park,woods = ground(b3,land,streets,foot,terrain)
     meshes['Water'] = terrain.water
-    meshes['Gardens'] = accents(island,buildings,streets,foot,park,woods,lamps,terrain)
+    decor = scenery(lambda layer:features(b3,layer),island,buildings,streets,foot,park,woods,
+                    water,bridges,lamps,terrain)
     meshes['Bridges'] = Mesh()
     for line,row in bridges:
         bridge(meshes['Bridges'],line,row['SZEROKOSC'] or 3,line is tumski,terrain)
@@ -274,7 +232,7 @@ def build(b1, b3):
     print('play area',round(connected.area),'m²,',sum(len(r)-1 for r in barriers),'barriers')
     data = dict(origin=[E,N],boundary=outlines(island,.3)[0], barriers=barriers, buildings=blocks,
                 background=other, water=outlines(water,.75), park=outlines(park,.95), streets=lines,
-                terrain=terrain.map)
+                terrain=terrain.map,decor=decor)
     export(OUTPUT/'island.glb',meshes)
     (OUTPUT/'island.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
 

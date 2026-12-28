@@ -1,0 +1,145 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as THREE from '../www/vendor/three/three.module.js';
+import { GLTFLoader } from '../www/vendor/three/loaders/GLTFLoader.js';
+import { streetscape } from '../www/streetscape.js';
+import { groundHeight } from '../www/terrain.js';
+import { riverSurface } from '../www/water.js';
+import { islandWalls, walk } from '../www/walk.js';
+import { visibleGround } from '../www/surfaces.js';
+import { pixelBudget } from '../www/scene.js';
+
+const map = JSON.parse(readFileSync(new URL('../www/island.json',import.meta.url)));
+const glb = readFileSync(new URL('../www/island.glb',import.meta.url));
+const {scene} = await new GLTFLoader().parseAsync(glb.buffer,'');
+
+test('only sustained slow rendering reduces pixel count and smooth motion restores it', () => {
+  const budget=pixelBudget();
+  let t=0;
+  for (let i=0;i<80;i++) budget.sample(t+=65,false);
+  assert.equal(budget.pixels,1440000);
+  for (let i=0;i<7;i++) budget.sample(t+=45,true);
+  assert.equal(budget.pixels,900000);
+  for (let i=0;i<7;i++) budget.sample(t+=83,true);
+  assert.equal(budget.pixels,540000);
+  for (let i=0;i<360;i++) budget.sample(t+=17,true);
+  assert.equal(budget.pixels,1440000);
+});
+
+test('ground cells bound every triangle and survive turning around and back', () => {
+  const g=scene.getObjectByName('Ground').geometry.clone();
+  let offset=0;
+  const p=new THREE.Vector3();
+  for (const [count,x,y,z,u,v,w] of g.userData.cells) {
+    const bounds=new THREE.Box3(new THREE.Vector3(x,y,z),new THREE.Vector3(u,v,w)).expandByScalar(.01);
+    assert.equal(count%3,0);
+    for (let i=0;i<count;i++) {
+      p.fromBufferAttribute(g.attributes.position,g.index.getX(offset++));
+      assert(bounds.containsPoint(p));
+    }
+  }
+  assert.equal(offset,g.index.count);
+  const select=visibleGround(g);
+  const camera=new THREE.PerspectiveCamera(71,1,.12,1500);
+  camera.position.set(-16,1.65,-52);
+  function view(x) {
+    camera.lookAt(x,10,-45);
+    camera.updateMatrixWorld();
+    select(camera);
+    assert(g.drawRange.count>0 && g.drawRange.count<g.index.count);
+    return g.index.array.slice(0,g.drawRange.count);
+  }
+  const forward=view(73);
+  assert.notDeepEqual(view(-117),forward);
+  assert.deepEqual(view(73),forward);
+});
+
+test('terrain and bridge decks keep one surface per triangle across material seams', () => {
+  for (const [name,ids] of [['Ground',[0,1,2,3,4,5,6,7]],['Bridges',[0,1]]]) {
+    const {index,attributes:{position,_surface}}=scene.getObjectByName(name).geometry;
+    assert.equal(_surface.count,position.count);
+    assert.deepEqual(new Set(_surface.array),new Set(ids));
+    const surface = i => _surface.getX(index ? index.getX(i) : i);
+    for (let i=0;i<(index?.count ?? position.count);i+=3) {
+      assert.equal(surface(i),surface(i+1));
+      assert.equal(surface(i),surface(i+2));
+    }
+  }
+});
+
+test('nearby scenery follows terrain, with one crown per trunk and fewer distant details', () => {
+  const {group,refresh}=streetscape(map,new THREE.Texture());
+  const count = name => group.getObjectByName(name).count;
+  const matrix = new THREE.Matrix4();
+  for (const [x,z,feature] of [[-16,-52,'Lindens'],[155,113,'Quay railings'],
+    [207,-175,'Reeds'],[13,61,'Cut hedges'],[95,-1,'Garden railings']]) {
+    assert.equal(refresh(x,z),true);
+    assert.equal(refresh(x+.1,z),false);
+    assert(count(feature)>0);
+    assert.equal(count('Lanterns')+count('Distant lanterns'),count('Lantern glass'));
+    assert.equal(count('Trunks'),count('Foliage')+count('Lindens'));
+    assert.equal(count('Far trunks'),count('Far foliage'));
+    assert(count('Far trunks')>0);
+    for (const mesh of group.children) {
+      assert(mesh.isInstancedMesh);
+      for (let i=0;i<mesh.count;i++) {
+        mesh.getMatrixAt(i,matrix);
+        assert(matrix.elements.every(Number.isFinite));
+        if (mesh.name.startsWith('Far ') || mesh.name==='Contact shadows') continue;
+        const [a,y,b]=matrix.elements.slice(12);
+        assert(Math.abs(y-groundHeight(map.terrain,a,b))<.001,mesh.name);
+      }
+    }
+  }
+});
+
+test('simple posts and railings stop a sprint, curbs stay walkable', () => {
+  const decor = {trees:[[0,0,9,0],[0,4,6,1]],lamps:[[0,8]],hedges:[],
+    railing:[[[0,11],[0,13]]],fence:[[[0,15],[0,17]]],curbs:[[[0,19],[0,21]]]};
+  const walls = islandWalls({barriers:[],decor});
+  for (const z of [0,4,8,12,16,20]) {
+    const p={x:-3,z};
+    for (let i=0;i<3;i++) walk(p,0,1,0,.1,walls,true);
+    assert(z===20 ? p.x>0 : p.x<=-.4);
+  }
+});
+
+test('only nearby water reflects the scene, reusing a still view until invalidation', () => {
+  const mesh=scene.getObjectByName('Water');
+  const water=riverSurface(mesh);
+  const camera=new THREE.PerspectiveCamera(71,1,.12,1500);
+  camera.rotation.order='YXZ';
+  let calls=0,target=null;
+  const renderer={
+    getRenderTarget:()=>target,
+    setRenderTarget:t=>{target=t;},
+    render(world,mirror) {
+      assert.equal(world,scene);
+      assert.equal(mesh.visible,false);
+      assert(target.isWebGLRenderTarget);
+      assert(mirror.projectionMatrix.elements.every(Number.isFinite));
+      calls++;
+    }
+  };
+  const update=()=>water.update(renderer,scene,camera,false);
+  camera.position.set(-16,1.65,-52);
+  camera.lookAt(73,1.65,-29);
+  assert.equal(update(),false);
+  assert.equal(calls,0);
+  for (const [x,z,t,level] of [[155,113,265,-5.18],[207,-175,-202,-5.69]]) {
+    camera.position.set(x,groundHeight(map.terrain,x,z)+1.65,z);
+    camera.lookAt(x,camera.position.y,t);
+    const before=calls;
+    assert(update());
+    assert(update());
+    assert.equal(calls,before+1);
+    assert(Math.abs(mesh.material.uniforms.level.value-level)<.01);
+    water.invalidate();
+    assert(update());
+    assert.equal(calls,before+2);
+    assert.equal(mesh.visible,true);
+    assert.equal(target,null);
+  }
+  water.dispose();
+});

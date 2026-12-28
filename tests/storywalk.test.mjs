@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { route, shortcuts } from '../www/storywalk.js';
-import { createWalls, walk } from '../www/walk.js';
+import { islandWalls, walk } from '../www/walk.js';
 import { views } from '../www/island.js';
 
 const map = JSON.parse(readFileSync(new URL('../www/island.json',import.meta.url)));
@@ -53,7 +53,7 @@ function inside(x,z) {
 }
 
 test('every island angle starts in the walking area with room to move forward', () => {
-  const walls = createWalls(map.barriers);
+  const walls = islandWalls(map);
   for (const {point,x,z,angles} of [...places,...shortcuts]) {
     const pos = {x,z};
     assert.ok(inside(x,z),String(point));

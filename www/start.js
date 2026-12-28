@@ -130,7 +130,7 @@ function draw(now) {
     }
     let render;
     try {
-      render = scene.render();
+      render = scene.render(!stats.hidden);
     } finally {
       diagnostics?.end();
     }

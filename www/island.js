@@ -1,4 +1,7 @@
 import * as THREE from './vendor/three/three.module.js';
+import { surfaceMaps, paving, bridgeDeck } from './surfaces.js';
+import { riverSurface } from './water.js';
+import { streetscape } from './streetscape.js';
 import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
 
 // Coordinates relative to the GeoPackage origin. East is +X and south is +Z.
@@ -11,45 +14,10 @@ export const views = [
   { title: 'Берег Одры', x: 155, z: 113, target: [153,265], pitch: 0 }
 ];
 
-// Subtle paving joints in world metres give a speed cue, including without textures.
-function paving(material) {
-  material.onBeforeCompile = shader => {
-    shader.vertexShader = 'varying vec2 groundXZ;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\n groundXZ = position.xz;');
-    shader.fragmentShader = 'varying vec2 groundXZ;\n' + shader.fragmentShader.replace(
-      '#include <color_fragment>', `#include <color_fragment>
-      vec2 uvGrid = vec2(groundXZ.x + groundXZ.y*.17,groundXZ.y - groundXZ.x*.17) / vec2(.85,.55);
-      vec2 width = fwidth(uvGrid);
-      uvGrid.x += .5 * mod(floor(uvGrid.y),2.);
-      vec2 d = abs(fract(uvGrid+.5)-.5) / max(width,vec2(.0001));
-      float joint = 1.-smoothstep(.0,1.05,min(d.x,d.y));
-      float closeUp = 1.-smoothstep(.025,.25,max(width.x,width.y));
-      float slab = fract(sin(dot(floor(uvGrid),vec2(12.99,78.233)))*1500.);
-      if (diffuseColor.r > diffuseColor.g)
-        diffuseColor.rgb *= 1. - closeUp * (joint*.21 + .045*slab);
-      `);
-  };
-}
-
-function waterMaterial() {
-  const material = new THREE.MeshLambertMaterial({color:0x72a9b5});
-  material.onBeforeCompile = shader => {
-    shader.vertexShader = 'varying vec2 riverXZ;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\n riverXZ = position.xz;');
-    shader.fragmentShader = 'varying vec2 riverXZ;\n' + shader.fragmentShader.replace(
-      '#include <color_fragment>', `#include <color_fragment>
-      vec2 p = riverXZ;
-      float wave = sin(1.7*p.x + 8.3*p.y + sin(p.x*.6)) * sin(1.25*p.x + 13.*p.y);
-      float ripples = (1.-smoothstep(.04,.44, length(fwidth(p))))*smoothstep(.6,.95,wave);
-      diffuseColor.rgb += vec3(.32,.23,.13)*ripples;
-      `);
-  };
-  return material;
-}
-
 export async function loadIsland() {
-  const [gltf, map] = await Promise.all([
+  const [gltf, maps, map] = await Promise.all([
     new GLTFLoader().loadAsync('./island.glb'),
+    surfaceMaps(),
     fetch('./island.json').then(response => {
       if (!response.ok) throw new Error('Missing island map');
       return response.json();
@@ -57,15 +25,18 @@ export async function loadIsland() {
   ]);
   const model = gltf.scene;
   const stone = new THREE.MeshLambertMaterial({ vertexColors:true, side:THREE.DoubleSide });
-  const ground = stone.clone();
-  paving(ground);
+  const surfaces = new Map([['Ground',paving(maps)], ['Bridges',bridgeDeck(maps)]]);
   model.traverse(mesh => {
     if (!mesh.isMesh) return;
     mesh.geometry.computeVertexNormals();
     mesh.material.dispose();
-    mesh.material = mesh.name === 'Ground' ? ground : mesh.name === 'Water' ? waterMaterial() : stone;
-    mesh.castShadow = mesh.material === stone;
+    mesh.material = surfaces.get(mesh.name) || stone;
+    mesh.castShadow = mesh.name !== 'Ground' && mesh.name !== 'Water';
     mesh.receiveShadow = true;
+    // Let buildings occlude shaded paving and water before sampling textures.
+    if (!mesh.castShadow) mesh.renderOrder = 1;
   });
-  return {model, map};
+  const water = riverSurface(model.getObjectByName('Water'));
+  const scenery = streetscape(map,maps.leaves);
+  return {model,map,water,scenery,maps};
 }
