@@ -104,3 +104,79 @@ dd { text-align: right; font: 12px ui-monospace, Menlo, monospace; }
   .signature { gap: 7px; padding: 0 12px; }
   h1 { font-size: 14px; }
 }
+#stick.running { border: 3px double #ffe3a2; background: #75452280; }
+#stick.running div { background: #ffde93; }
+#controls kbd { font-family: inherit; letter-spacing: .4px; }
+#open-map, #close-map {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: 24px;
+  pointer-events: auto;
+  font-weight: 600;
+}
+#open-map {
+  background: #fffdf5f0;
+  box-shadow: 0 3px 16px #2c343719;
+  margin-left: auto;
+  margin-right: 10px;
+  padding: 0 16px;
+}
+#close-map { background: #e7e2d5; }
+#island-map {
+  width: min(94vw, 910px);
+  max-width: 94vw;
+  max-height: 91dvh;
+  border: none;
+  border-radius: 22px;
+  padding: 0;
+  color: #233940;
+  background: #fffbf1;
+  box-shadow: 0 18px 72px #0e232739;
+}
+#island-map::backdrop { background: #13273287; }
+.map-bar { display: flex; padding: 12px 16px 12px 22px; align-items: center; justify-content: space-between; }
+.map-bar h2 { font-size: 19px; margin: 0; }
+.map-content { display: grid; grid-template-columns: minmax(0, 1fr) 292px; }
+#plan { background: #eee8d8; width: 100%; height: 100%; min-height: 0; max-height: calc(91dvh - 68px); }
+#plan text { text-anchor: middle; font-weight: 650; font-size: 19px; }
+#plan .pin { cursor: pointer; }
+#plan .pin:hover circle { fill: #b94513; }
+#you { pointer-events: none; }
+.places { padding: 12px 20px 20px; overflow: auto; max-height: calc(91dvh - 68px); }
+.places h3 { font-size: 15px; margin: 22px 0 8px; }
+.legend { display: flex; align-items: center; gap: 9px; font-size: 14px; }
+.legend::before {
+  content: ''; width: 16px; height: 18px; background: #d45118;
+  clip-path: polygon(50% 0,100% 100%,50% 78%,0 100%); transform: rotate(28deg);
+}
+#viewpoints button {
+  display: flex; gap: 9px; align-items: center; text-align: left; width: 100%;
+  background: transparent; border-top: 1px solid #e8dfd3; padding: 10px 0; font-size: 14px;
+}
+#viewpoints button:hover, #open-map:hover, #close-map:hover { background: #efe7d6; }
+#viewpoints button span {
+  display: grid; place-items: center; min-width: 24px; height: 24px; border-radius: 50%;
+  font-size: 12px; color: white; background: #24424a;
+}
+#viewpoints small { margin-left: auto; white-space: nowrap; color: #6a6b63; }
+#credits { font-size: 13px; line-height: 1.45; color: #4a625e; }
+#credits p { margin: 10px 0; }
+#credits summary { padding: 12px 0; cursor: pointer; }
+#credits a { color: #255e62; }
+@media (max-width: 630px) and (orientation: portrait) {
+  .map-content { display: block; }
+  .places { overflow: visible; max-height: none; }
+  .places h3 { margin-top: 12px; }
+  .map-bar { position: sticky; top: 0; background: #fffbf1; z-index: 1; }
+  #plan { display: block; height: auto; }
+}
+@media (max-width: 480px) {
+  #open-map span { display: none; }
+  #open-map { padding: 0; margin-right: 7px; }
+  #controls { font-size: 12px; }
+}
+@media (max-width: 390px) { #build { display: none; } }

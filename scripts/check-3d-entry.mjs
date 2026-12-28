@@ -24,12 +24,13 @@ export async function checkEntry(root) {
         pattern = /url\(\s*["']?([^)"']+)["']?\s*\)/gi;
         break;
       case '.js':
-        pattern = /(?:\bfrom\s+|\bimport\s*(?:\(\s*)?)["']([^"']+)["']/g;
+        pattern = /(?:\b(?:import|export)\s+[^;'"`]*?\bfrom\s+|\bimport\s*|\b(?:import|fetch|loadAsync)\s*\(\s*)["']([^"']+)["']/g;
         break;
       default:
         return;
     }
-    for (const [, ref] of contents.toString().matchAll(pattern)) {
+    const source = contents.toString().replace(/^\s*(?:\*|\/\/).*$/gm, '');
+    for (const [, ref] of source.matchAll(pattern)) {
       if (/^(?:[a-z]+:|\/|\\)/i.test(ref)) throw new Error('Expected local resource: ' + ref);
       const local = decodeURIComponent(ref.split(/[?#]/)[0]);
       await visit(relative(root, resolve(dirname(filename), local)));
@@ -39,7 +40,7 @@ export async function checkEntry(root) {
   await visit('index.html');
   await visit('vendor/three/LICENSE.txt');
   await visit('vendor/Capacitor-LICENSE.txt');
-  for (const name of ['start.js', 'scene.js', 'courtyard.js', 'scene.css', 'vendor/three/three.module.js',
+  for (const name of ['start.js', 'scene.js', 'island.glb', 'island.json', 'scene.css', 'vendor/three/three.module.js',
     'vendor/three/three.core.js']) {
     if (!files.has(name)) throw new Error('3D entry does not reference ' + name);
   }

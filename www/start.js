@@ -3,6 +3,9 @@ const status = document.getElementById('status');
 const toggle = document.getElementById('toggle');
 const stats = document.getElementById('stats');
 const retry = document.getElementById('retry');
+const mapButton = document.getElementById('open-map');
+const mapDialog = document.getElementById('island-map');
+let sampleX, sampleZ;
 let scene;
 let frame = 0;
 let lastSample = 0;
@@ -16,6 +19,8 @@ function message(text) {
   status.hidden = false;
   retry.hidden = false;
   stats.hidden = toggle.hidden = true;
+  mapDialog.close();
+  mapButton.disabled = true;
   toggle.setAttribute('aria-expanded', 'false');
   canvas.dataset.state = 'error';
   scene?.resetInput();
@@ -46,6 +51,7 @@ function draw(now) {
       status.hidden = true;
       toggle.hidden = false;
       toggle.disabled = false;
+      mapButton.disabled = false;
       canvas.dataset.state = 'ready';
     }
     if (!stats.hidden) {
@@ -57,6 +63,12 @@ function draw(now) {
         document.getElementById('buffer').textContent = canvas.width + ' × ' + canvas.height;
         document.getElementById('calls').textContent = calls;
         document.getElementById('triangles').textContent = triangles;
+        const {x,z} = scene.camera.position;
+        const speed = frames ? 1000*Math.hypot(x-sampleX,z-sampleZ)/(now-lastSample) : 0;
+        document.getElementById('position').textContent = x.toFixed(1) + ', ' + z.toFixed(1);
+        document.getElementById('speed').textContent = speed.toFixed(1) + ' м/с';
+        sampleX = x;
+        sampleZ = z;
         lastSample = now;
         frames = 0;
       }
@@ -83,7 +95,7 @@ toggle.onclick = () => {
   requestFrame();
 };
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !stats.hidden) toggle.click();
+  if (event.key === 'Escape' && !mapDialog.open && !stats.hidden) toggle.click();
 });
 document.addEventListener('visibilitychange', refresh);
 window.addEventListener('pagehide', event => {
@@ -107,10 +119,13 @@ async function start() {
       message('Для просмотра площадки нужен WebGL 2. Проверьте поддержку 3D на устройстве.');
       return;
     }
-    const { createScene } = await import('./scene.js');
-    scene = createScene(canvas, context, requestFrame);
+    const [{ createScene }, { setupMap }] = await Promise.all([import('./scene.js'), import('./map.js')]);
+    scene = await createScene(canvas, context, requestFrame);
+    setupMap(scene);
+    mapDialog.addEventListener('close', refresh);
     canvas.addEventListener('webglcontextrestored', () => {
       lost = false;
+      scene.restore();
       refresh();
     });
     refresh();

@@ -1,9 +1,9 @@
 import { walk } from './walk.js';
 
-const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
+const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight']);
 const pitchLimit = 85 * Math.PI / 180;
 
-export function createControls(canvas, camera, boxes, requestFrame) {
+export function createControls(canvas, camera, walls, requestFrame) {
   const events = new AbortController();
   const options = { signal: events.signal };
   const stick = document.getElementById('stick');
@@ -11,10 +11,8 @@ export function createControls(canvas, camera, boxes, requestFrame) {
   const held = new Set();
   let move = null, look = null;
   let previous = 0;
-  let started = false;
 
   function begin() {
-    started = true;
     hint.hidden = true;
     requestFrame();
   }
@@ -24,20 +22,21 @@ export function createControls(canvas, camera, boxes, requestFrame) {
     const right = held.has('KeyD') - held.has('KeyA') + (move?.right || 0);
     const forward = held.has('KeyW') - held.has('KeyS') + (move?.forward || 0);
     if (right || forward) {
-      walk(camera.position, camera.rotation.y, right, forward, (now - previous) / 1000, boxes);
+      const run = held.has('ShiftLeft') || held.has('ShiftRight') || move?.run;
+      walk(camera.position, camera.rotation.y, right, forward, (now - previous) / 1000, walls, run);
     }
     previous = now;
     return Boolean(right || forward);
   }
 
   window.addEventListener('keydown', event => {
-    if (event.metaKey || event.ctrlKey || event.altKey || !keys.has(event.code) ||
+    if (document.querySelector('dialog[open]') || event.metaKey || event.ctrlKey || event.altKey || !keys.has(event.code) ||
         event.target.isContentEditable || event.target.matches?.('input, textarea, select')) return;
-    event.preventDefault();
+    if (!event.code.startsWith('Shift')) event.preventDefault();
     if (event.repeat || held.has(event.code)) return;
     advance();
     held.add(event.code);
-    begin();
+    if (!event.code.startsWith('Shift')) begin();
   }, options);
 
   window.addEventListener('keyup', event => {
@@ -76,6 +75,7 @@ export function createControls(canvas, camera, boxes, requestFrame) {
       advance();
       move = null;
       stick.hidden = true;
+      stick.classList.remove('running');
       requestFrame();
     }
     if (look?.id === event.pointerId) {
@@ -89,6 +89,8 @@ export function createControls(canvas, camera, boxes, requestFrame) {
       advance();
       const x = event.clientX - move.x, y = event.clientY - move.y;
       const length = Math.hypot(x, y);
+      move.run = length > (move.run ? 61 : 75);
+      stick.classList.toggle('running', move.run);
       const scale = Math.max(0, Math.min(1, (length - 4) / 38)) / (length || 1);
       move.right = x * scale;
       move.forward = -y * scale;
@@ -117,6 +119,7 @@ export function createControls(canvas, camera, boxes, requestFrame) {
     }
     move = look = null;
     stick.hidden = true;
+    stick.classList.remove('running');
     stick.firstElementChild.style.transform = '';
     canvas.classList.remove('looking');
   }
@@ -124,7 +127,6 @@ export function createControls(canvas, camera, boxes, requestFrame) {
 
   return {
     advance, reset,
-    get started() { return started; },
     dispose() { reset(); events.abort(); }
   };
 }

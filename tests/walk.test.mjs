@@ -1,37 +1,78 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { courtyardObstacles } from '../www/courtyard.js';
-import { walk } from '../www/walk.js';
+import { readFileSync } from 'node:fs';
+import { createWalls, walk } from '../www/walk.js';
+import { views } from '../www/island.js';
 
-const boxes = courtyardObstacles();
-function run(x, z, right, forward, seconds, fps = 60, yaw = 0) {
-  const pos = { x, y: 1.6, z };
-  for (let i = 0; i < fps * seconds; i++) walk(pos, yaw, right, forward, 1 / fps, boxes);
-  assert.equal(pos.y, 1.6);
-  return pos;
-}
+const map = JSON.parse(readFileSync(new URL('../www/island.json',import.meta.url)));
+const nearby = createWalls(map.barriers);
+const empty = createWalls([]);
 
-test('same walking speed at 30 and 60 fps, including diagonal and sideways motion', () => {
-  for (const fps of [30, 60]) {
-    for (const [x, z] of [[1, 0], [1, 1], [0, -1], [-1, 1]]) {
-      const pos = run(0, 5, x, z, 1, fps, Math.PI / 3);
-      assert(Math.abs(Math.hypot(pos.x, pos.z - 5) - 2.2) < 1e-6);
+test('walking and running keep horizontal speed at 30 and 60 fps in all directions', () => {
+  for (const fps of [30,60]) {
+    for (const run of [false,true]) {
+      for (const [x,z] of [[1,0],[1,1],[0,-1],[-1,1]]) {
+        const pos = {x:0,y:1.65,z:0};
+        for (let i=0; i<fps; i++) walk(pos, Math.PI/3, x,z,1/fps,empty,run);
+        assert(Math.abs(Math.hypot(pos.x,pos.z) - (run ? 6.6 : 2.2)) < 1e-6);
+        assert.equal(pos.y,1.65);
+      }
     }
   }
 });
 
-test('holding W from the initial desktop view leads through the arch', () => {
-  const pos = run(-1.6, 5.8, 0, 1, 4, 30, -Math.atan2(1.76, 5.8));
-  assert(pos.z < -2 && pos.x > .7);
+test('simple walls keep a gap on a sprint, slide, and block corners', () => {
+  const corner = createWalls([[[-5,-20],[0,-20],[0,0],[-5,0]]]);
+  const pos = {x:-4,z:-7};
+  for (let i=0; i<30; i++) walk(pos,0,1,-1,.1,corner,true);
+  assert(Math.abs(pos.x+.8)<1e-6);
+  assert(Math.abs(pos.z+.8)<1e-6);
+  for (let i=0; i<10; i++) walk(pos,0,0,1,.1,corner,true);
+  assert(pos.z < -7);
 });
 
-test('piers, ruler and oblique walls stop the walker on either side', () => {
-  for (const sign of [-1, 1]) {
-    assert(run(1.69, sign * 4, 0, sign, 4).z * sign >= .91);
-    const alongWall = run(sign * 3, 3, 0, 1, 4);
-    assert(alongWall.x * sign > 4 && alongWall.z > -1);
+function follow(route) {
+  const pos = { x:route[0][0], z:route[0][1] };
+  for (const [x,z] of route.slice(1)) {
+    const yaw = Math.atan2(pos.x-x,pos.z-z);
+    const length = Math.hypot(pos.x-x,pos.z-z);
+    const steps = Math.ceil(length/.55);
+    for (let i=0;i<steps;i++) walk(pos,yaw,0,1,length/steps/6.6,nearby,true);
+    assert(Math.hypot(pos.x-x,pos.z-z)<.002, 'blocked on approach to ' + [x,z]);
   }
-  assert(run(2.28, 4, 0, 1, 4).z >= 1.54);
-  assert(run(0, 0, 1, 0, 4).x < 1);
-  assert(run(0, 0, 0, -1, 10).z < 10);
+}
+
+test('continuous routes reach the bridge, cathedral, river, garden and eastern edge without teleporting', () => {
+  const routes = [
+    [[-151,-99],[-117,-91],[-82,-77],[-58,-65],[-35,-55],[-16,-52],[54,-35],[61,-38],[64,-44],
+      [82,-57],[103,-63],[143,-70],[153,-71],[176,-70],[174,65],[155,113],
+      [177,73],[176,-18],[110,-9],[85,-6],[67,-14],[62,-26],[61,-38]],
+    [[-101,-87],[-100,-132],[-99,-152],[-118,-167],[-71,-155],[-37,-150],[-17,-138],[0,-165],
+      [47,-157],[103,-151],[110,-188],[110,-208],[190,-176],[207,-175],[275,-174],[320,-240],[395,-280]],
+    [[147,-70],[147.2,-78.1],[143,-85],[143,-101]]
+  ];
+  for (const route of routes) {
+    follow(route);
+    follow([...route].reverse());
+  }
+});
+
+test('all map starts are clear and sprinting stops at the portal, the bridge and the river', () => {
+  for (const {x,z} of views) {
+    const pos = {x,z};
+    walk(pos,0,0,0,.1,nearby);
+    assert.deepEqual(pos,{x,z});
+  }
+  for (const [i,frames,limit] of [
+    [0,145,p=>p.x>62 && p.x<71],
+    [2,60,p=>p.x > -164 && p.x < -160],
+    [5,145,p=>p.z>115 && p.z<132]
+  ]) {
+    const {x,z,target} = views[i];
+    const pos = {x,z};
+    const yaw = Math.atan2(x-target[0],z-target[1]);
+    // At the river the walker can keep sliding along a curved bank.
+    for (let step=0; step<frames; step++) walk(pos,yaw,0,1,.1,nearby,true);
+    assert(limit(pos),JSON.stringify({i,pos}));
+  }
 });

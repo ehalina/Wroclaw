@@ -11,7 +11,7 @@
 
 ## 🎯 Quick Start for AI Agents
 
-В ветке `tumski-3d` новый клиент начинается с `www/index.html`, `www/start.js`, `www/scene.js` и `www/courtyard.js`. [План](PLAN.md) и верхний раздел [BACKLOG.md](BACKLOG.md#тумский-остров-3d) относятся к 3D. Упомянутые ниже модули прежней SPA доступны в [архивной версии](www/README.md). При запуске через `make dev` и сборке через `make build` локальные модули Three.js и лицензии подготавливаются из зависимостей. Перед нативной сборкой обновлять обе копии веб-клиента через `make cap-sync`.
+В ветке `tumski-3d` новый клиент начинается с `www/index.html`, `www/start.js`, `www/scene.js` и `www/island.js`. Модель и карта обновляются вместе через [экспорт острова](docs/tumski-3d/04-implementation.md#черновая-модель-острова). Преграды для зданий — невидимые вертикальные стенки вдоль упрощённых контуров. [План](PLAN.md) и верхний раздел [BACKLOG.md](BACKLOG.md#тумский-остров-3d) относятся к 3D. Упомянутые ниже модули прежней SPA доступны в [архивной версии](www/README.md). При запуске через `make dev` и сборке через `make build` локальные модули Three.js и лицензии подготавливаются из зависимостей. Перед нативной сборкой обновлять обе копии веб-клиента через `make cap-sync`.
 
 ### Required Reading (in order):
 1. **SECURITY.md** - Security requirements and practices (READ FIRST!)

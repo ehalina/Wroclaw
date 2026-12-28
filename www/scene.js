@@ -1,9 +1,10 @@
 import * as THREE from './vendor/three/three.module.js';
-import { createCourtyard, courtyardObstacles } from './courtyard.js';
+import { loadIsland, views } from './island.js';
+import { createWalls } from './walk.js';
 import { createControls } from './controls.js';
 
 function morningSky(sun) {
-  const sky = new THREE.SphereGeometry(80, 72, 48);
+  const sky = new THREE.SphereGeometry(1200, 72, 48);
   const position = sky.getAttribute('position');
   const colors = [];
   const direction = new THREE.Vector3();
@@ -24,30 +25,41 @@ function morningSky(sun) {
   }));
 }
 
-export function createScene(canvas, context, requestFrame) {
+export async function createScene(canvas, context, requestFrame) {
+  const { model, map } = await loadIsland();
   const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(54, 1, .06, 110);
+  const camera = new THREE.PerspectiveCamera(70, 1, .12, 1500);
   camera.rotation.order = 'YXZ';
-  const court = createCourtyard();
-  const sunlight = new THREE.DirectionalLight(0xffdc98, 4.65);
-  sunlight.position.set(8.5, 4.15, -9);
+
+  const sunlight = new THREE.DirectionalLight(0xffdeaa, 3.15);
+  sunlight.position.set(290, 420, 620);
   sunlight.castShadow = true;
-  Object.assign(sunlight.shadow.camera, { left: -9, right: 9, top: 7, bottom: -7, near: .5, far: 32 });
+  Object.assign(sunlight.shadow.camera, { left: -425, right: 420, top: 360, bottom: -300, near: 10, far: 1530 });
   sunlight.shadow.camera.updateProjectionMatrix();
-  sunlight.shadow.mapSize.set(2048, 1024);
-  sunlight.shadow.normalBias = .008;
-  sunlight.shadow.bias = -.00012;
+  const shadowSize = Math.min(2048, renderer.capabilities.maxTextureSize);
+  sunlight.shadow.mapSize.set(shadowSize, shadowSize);
+  sunlight.shadow.normalBias = .18;
+  sunlight.shadow.bias = -.00028;
   renderer.shadowMap.enabled = true;
   // The iOS simulator lost the entire sunlit patch with PCF filtering.
   renderer.shadowMap.type = THREE.BasicShadowMap;
   renderer.shadowMap.autoUpdate = false;
   const sky = morningSky(sunlight.position.clone().normalize());
-  const bounce = new THREE.DirectionalLight(0xffd7a3, .85);
-  bounce.position.set(-5, 3, 2);
-  scene.fog = new THREE.Fog(0xffe7bd, 8, 18);
-  scene.add(sky, court, sunlight, bounce, new THREE.HemisphereLight(0xcedfff, 0xe7d2c5, 1.48));
-  const controls = createControls(canvas, camera, courtyardObstacles(), requestFrame);
+  const bounce = new THREE.DirectionalLight(0xffd7a3, .72);
+  bounce.position.set(-5, 3, -2);
+  scene.fog = new THREE.Fog(0xffe8c6, 28, 430);
+  scene.add(sky, model, sunlight, bounce, new THREE.HemisphereLight(0xd3e4ff, 0xffe0c3, 1.76));
+  const controls = createControls(canvas, camera, createWalls(map.barriers), requestFrame);
+  function visit(view) {
+    controls.reset();
+    camera.position.set(view.x, 1.65, view.z);
+    const yaw = Math.atan2(view.x-view.target[0],view.z-view.target[1]);
+    camera.rotation.set(view.pitch,yaw,0,'YXZ');
+    requestFrame();
+  }
+  visit(views[0]);
+  renderer.shadowMap.needsUpdate = true;
 
   function resize() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -55,20 +67,14 @@ export function createScene(canvas, context, requestFrame) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1_440_000 / (w * h)));
     renderer.setDrawingBufferSize(w, h, dpr);
     camera.aspect = w / h;
-    // Keep the entire metre rule and the top of the arch in a portrait frame.
-    camera.fov = Math.min(73, Math.max(53, 65 / camera.aspect));
-    if (!controls.started) {
-      const distance = Math.max(5.8, 3.15 / (camera.aspect * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))));
-      camera.position.set(-1.6, 1.6, Math.min(9.7, distance));
-      camera.lookAt(.16, 1.86, 0);
-    }
+    camera.fov = camera.aspect < 1 ? 80 : 71;
     camera.updateProjectionMatrix();
-    renderer.shadowMap.needsUpdate = true;
   }
 
   return {
-    resize,
+    resize, visit, map, camera,
     resetInput: controls.reset,
+    restore() { renderer.shadowMap.needsUpdate = true; },
     render() {
       if (controls.advance()) requestFrame();
       sky.position.copy(camera.position);
@@ -77,10 +83,11 @@ export function createScene(canvas, context, requestFrame) {
     },
     dispose() {
       controls.dispose();
-      for (const mesh of [court, sky]) {
+      scene.traverse(mesh => {
+        if (!mesh.isMesh) return;
         mesh.geometry.dispose();
         mesh.material.dispose();
-      }
+      });
       sunlight.shadow.dispose();
       renderer.dispose();
     }

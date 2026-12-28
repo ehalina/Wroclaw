@@ -22,7 +22,7 @@ async function ready(page) {
   await expect(page.locator('#view')).toHaveAttribute('data-state', 'ready', { timeout: 15_000 });
   await expect(page.locator('#status')).toBeHidden();
   await expect(page.locator('canvas')).toHaveCount(1);
-  await expect(page.locator('#build')).toHaveText('4.2.2');
+  await expect(page.locator('#build')).toHaveText('4.2.4');
 }
 
 async function checkView(page, label) {
@@ -35,23 +35,20 @@ async function checkView(page, label) {
   const bytes = await page.screenshot({ scale: 'css', caret: 'initial' });
   await test.info().attach(label, { body: bytes, contentType: 'image/png' });
   const { data, width, height } = PNG.sync.read(bytes);
-  const mean = (u, v) => {
-    const offset = (Math.floor(height * v) * width + Math.floor(width * u)) * 4;
-    return (data[offset] + data[offset + 1] + data[offset + 2]) / 3;
-  };
-  const opening = mean(.5, .52);
-  // Both walls are in shade, the middle looks through the arch into the light.
-  expect(opening).toBeGreaterThan(180);
-  for (const x of [.16, .84]) {
-    expect(opening - mean(x, .52)).toBeGreaterThan(25);
-  }
-  let rulePixels = 0;
-  for (let y = Math.floor(height * .53); y < height * .88; y += 2) {
-    for (let x = Math.floor(width * .55); x < width; x += 2) {
-      if (mean(x / width, y / height) < 55) rulePixels++;
+  // Both towers have dark lancets, pale stone and blue sky alongside them.
+  for (const sign of [-1,1]) {
+    let sky = 0, stone = 0, openings = 0;
+    for (let y = Math.round(height*.18); y < height*.6; y++) {
+      for (let dx = 1; dx < height*.15; dx++) {
+        const i = (width*y + Math.floor(width/2) + dx*sign)*4;
+        const r=data[i], g=data[i+1], b=data[i+2];
+        if (b-r > 32) sky++;
+        if (r > 145 && r-b > 15) stone++;
+        if (r < 134 && r > b && g < 105) openings++;
+      }
     }
+    for (const count of [sky, stone, openings]) expect(count).toBeGreaterThan(height*height*.0007);
   }
-  expect(rulePixels).toBeGreaterThan(20);
 }
 
 test('first frame, local resources, rotation and diagnostics', async ({page}) => {
@@ -93,11 +90,11 @@ test('cold start with only the files in the local package', async ({page, contex
   await checkView(page, 'offline');
 });
 
-test('missing module reports an error and retry loads the scene', async ({page}) => {
-  await page.route('**/courtyard.js', route => route.abort());
+test('missing GLB reports an error and retry loads the island', async ({page}) => {
+  await page.route('**/island.glb', route => route.abort());
   await page.goto('/');
   await expect(page.getByRole('status')).toContainText('Не удалось загрузить');
-  await page.unroute('**/courtyard.js');
+  await page.unroute('**/island.glb');
   await page.getByRole('button', {name:'Повторить'}).click();
   await ready(page);
 });
@@ -205,6 +202,7 @@ test('two fingers keep their roles across the centre and stop on cancel', async 
   await touch('touchMove', left, {...right, x: 180});
   await expect.poll(async () => await scenePixels(page) !== before).toBe(true);
   await touch('touchMove', {...left, x: 225, y: 485}, {...right, x: 180});
+  await expect(stick).toHaveClass('running');
   await touch('touchEnd', {...right, x: 180});
   await expect(page.locator('#view')).not.toHaveClass('looking');
   await expect(stick).toBeVisible();
@@ -214,4 +212,35 @@ test('two fingers keep their roles across the centre and stop on cancel', async 
   await expect(stick).toBeHidden();
   const stopped = await scenePixels(page);
   expect(await scenePixels(page) === stopped).toBe(true);
+});
+
+test('Shift runs, releasing it walks, map pauses and relocates to the river', async ({page}) => {
+  await page.goto('/');
+  await ready(page);
+  await page.locator('#toggle').click();
+  const speed = () => page.locator('#speed').innerText().then(parseFloat);
+  await page.keyboard.down('KeyW');
+  await expect.poll(speed).toBeGreaterThan(1);
+  await page.keyboard.down('ShiftLeft');
+  await expect.poll(speed).toBeGreaterThan(3);
+  await page.keyboard.up('ShiftLeft');
+  await expect.poll(speed).toBeLessThan(2.4);
+  expect(await speed()).toBeGreaterThan(0);
+  await page.keyboard.press('KeyM');
+  const map = page.getByRole('dialog');
+  await expect(map).toBeVisible();
+  const marker = page.locator('#you');
+  const pose = await marker.getAttribute('transform');
+  await page.keyboard.up('KeyW');
+  await page.keyboard.press('Escape');
+  await expect(map).toBeHidden();
+  await expect.poll(speed).toBe(0);
+  await page.locator('#open-map').click();
+  await expect(marker).toHaveAttribute('transform',pose);
+  await map.getByRole('button',{name:/Берег Одры/}).click();
+  await expect(map).toBeHidden();
+  await expect(page.locator('#position')).toHaveText('155.0, 113.0');
+  await page.locator('#open-map').click();
+  await expect(marker).not.toHaveAttribute('transform',pose);
+  await page.locator('#close-map').click();
 });
