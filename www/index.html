@@ -44,6 +44,12 @@
         <dt>Место X, Z</dt><dd id="position"></dd>
         <dt>Скорость</dt><dd id="speed"></dd>
       </dl>
+      <div class="copy-actions">
+        <button type="button" id="copy-stats" disabled>Скопировать всё (JSON)</button>
+        <button type="button" id="copy-view">Скопировать место и взгляд</button>
+      </div>
+      <p id="copy-result" role="status"></p>
+      <textarea id="copy-text" aria-label="JSON для копирования" readonly hidden></textarea>
     </section>
     <dialog id="island-map" aria-labelledby="map-title">
       <div class="map-bar">

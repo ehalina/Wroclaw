@@ -64,6 +64,24 @@ test('first frame, local resources, rotation and diagnostics', async ({page}) =>
   for (const id of ['first', 'calls', 'triangles', 'buffer', 'interval']) {
     await expect(page.locator('#' + id)).toHaveText(/^[1-9]\d*/, { timeout: 10000 });
   }
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async text => { window.copied = JSON.parse(text); } }
+    });
+  });
+  await page.locator('#copy-stats').click();
+  const stats = await page.evaluate(() => window.copied);
+  expect(stats.buffer).toEqual(await page.locator('#view').evaluate(({width,height}) => ({width,height})));
+  for (const key of ['firstFrameMs', 'frameMs', 'calls', 'triangles']) expect(stats[key]).toBeGreaterThan(0);
+  expect(stats.speedMps).toBe(0);
+  await page.locator('#copy-view').click();
+  const { position, direction } = await page.evaluate(() => window.copied);
+  expect(position).toEqual({ x: stats.position.x, y: stats.position.z });
+  expect(Math.hypot(direction.x, direction.y, direction.z)).toBeCloseTo(1, 6);
+  await expect(page.locator('#copy-result')).toHaveText('Скопировано');
+  await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('Denied'); }; });
+  await page.locator('#copy-view').click();
+  expect(JSON.parse(await page.locator('#copy-text').inputValue())).toEqual({ position, direction });
   await button.click();
   await expect(page.locator('#stats')).toBeHidden();
 });

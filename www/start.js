@@ -5,6 +5,11 @@ const stats = document.getElementById('stats');
 const retry = document.getElementById('retry');
 const mapButton = document.getElementById('open-map');
 const mapDialog = document.getElementById('island-map');
+const copyStats = document.getElementById('copy-stats');
+const copyResult = document.getElementById('copy-result');
+const copyText = document.getElementById('copy-text');
+let snapshot;
+let feedbackTimer;
 let sampleX, sampleZ;
 let scene;
 let frame = 0;
@@ -67,6 +72,15 @@ function draw(now) {
         const speed = frames ? 1000*Math.hypot(x-sampleX,z-sampleZ)/(now-lastSample) : 0;
         document.getElementById('position').textContent = x.toFixed(1) + ', ' + z.toFixed(1);
         document.getElementById('speed').textContent = speed.toFixed(1) + ' м/с';
+        snapshot = {
+          firstFrameMs: first,
+          buffer: { width: canvas.width, height: canvas.height },
+          frameMs: ms || null,
+          calls, triangles,
+          position: { x, z },
+          speedMps: speed
+        };
+        copyStats.disabled = false;
         sampleX = x;
         sampleZ = z;
         lastSample = now;
@@ -87,9 +101,39 @@ function refresh() {
   requestFrame();
 }
 
+async function copyJson(data) {
+  const json = JSON.stringify(data, null, 2);
+  clearTimeout(feedbackTimer);
+  copyText.hidden = true;
+  copyResult.textContent = '';
+  try {
+    await navigator.clipboard.writeText(json);
+    copyResult.textContent = 'Скопировано';
+    feedbackTimer = setTimeout(() => { copyResult.textContent = ''; }, 2000);
+  } catch {
+    copyResult.textContent = 'Скопируйте выделенный JSON вручную';
+    copyText.value = json;
+    copyText.hidden = false;
+    copyText.focus();
+    copyText.select();
+  }
+}
+
+copyStats.onclick = () => copyJson(snapshot);
+document.getElementById('copy-view').onclick = () => {
+  const { camera } = scene;
+  const { x, z } = camera.position;
+  const direction = camera.getWorldDirection(camera.position.clone());
+  // Map Y follows world Z. Keep the direction in Three.js world axes.
+  copyJson({ position: { x, y: z }, direction });
+};
+
 retry.onclick = () => window.location.reload();
 toggle.onclick = () => {
   stats.hidden = !stats.hidden;
+  copyStats.disabled = true;
+  copyText.hidden = true;
+  copyResult.textContent = '';
   toggle.setAttribute('aria-expanded', String(!stats.hidden));
   stop();
   requestFrame();

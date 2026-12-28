@@ -91,6 +91,17 @@ button:focus-visible { outline: 3px solid #bd682d; outline-offset: 3px; }
   padding: 17px 19px;
   font-size: 13px;
 }
+.copy-actions { display: grid; gap: 6px; margin-top: 14px; }
+.copy-actions button {
+  min-height: 44px;
+  border-radius: 12px;
+  background: #21383f;
+  color: #fffaf0;
+  font-weight: 600;
+}
+.copy-actions button:active { background: #41616a; }
+#copy-result:not(:empty) { margin-top: 8px; text-align: center; }
+#copy-text { width: 100%; margin-top: 6px; font-size: 16px; }
 h2 { font-size: 15px; margin-bottom: 12px; }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 9px; }
 dd { text-align: right; font: 12px ui-monospace, Menlo, monospace; }
