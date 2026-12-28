@@ -15,6 +15,8 @@
 
 Для привязки объектов к рельефу используйте `Terrain.height(x,z)` при экспорте и `groundHeight(map.terrain,x,z)` в клиенте. Обе функции возвращают локальные метры относительно площади. [Исходники B4 и проверка высот](docs/tumski-3d/04-implementation.md#рельеф-острова).
 
+Для оформления 3D-зданий Тумского острова используйте проектный скилл [`$skin-building`](.agents/skills/skin-building/SKILL.md) и [руководство по стилю Storywalk](docs/tumski-3d/STYLE.md).
+
 ### Required Reading (in order):
 1. **SECURITY.md** - Security requirements and practices (READ FIRST!)
 2. **ARCHITECTURE.md** - System architecture and technical decisions
