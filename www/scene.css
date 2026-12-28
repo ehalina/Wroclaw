@@ -195,8 +195,8 @@ dd { text-align: right; font: 12px ui-monospace, Menlo, monospace; }
   border-radius: 4px; background: #006d68; margin: 0 8px 3px 0;
 }
 #close-map { background: #e7e2d5; }
-#island-map {
-  width: min(94vw, 910px);
+#island-map, #map-angles {
+  width: min(94vw, 1080px);
   max-width: 94vw;
   max-height: 91dvh;
   border: none;
@@ -206,16 +206,16 @@ dd { text-align: right; font: 12px ui-monospace, Menlo, monospace; }
   background: #fffbf1;
   box-shadow: 0 18px 72px #0e232739;
 }
-#island-map::backdrop { background: #13273287; }
+#island-map::backdrop, #map-angles::backdrop { background: #13273287; }
 .map-bar { display: flex; padding: 12px 16px 12px 22px; align-items: center; justify-content: space-between; }
 .map-bar h2 { font-size: 19px; margin: 0; }
-.map-content { display: grid; grid-template-columns: minmax(0, 1fr) 292px; }
-#plan { background: #eee8d8; width: 100%; height: 100%; min-height: 0; max-height: calc(91dvh - 68px); }
+.map-content { display: grid; grid-template-columns: minmax(0, 1fr) min(320px, 42vw); }
+#plan { background: #eee8d8; width: 100%; height: min(65vw, 660px, 91dvh - 118px); }
 #plan text { text-anchor: middle; font-weight: 650; font-size: 19px; }
 #plan .pin { cursor: pointer; }
-#plan .pin:hover circle { fill: #b94513; }
+#plan .pin:hover circle, #plan .highlight circle { fill: #b94513; }
 #you { pointer-events: none; }
-.places { padding: 12px 20px 20px; overflow: auto; max-height: calc(91dvh - 68px); }
+.places { padding: 12px 20px 20px; overflow: auto; max-height: min(65vw, 660px, 91dvh - 118px); }
 .places h3 { font-size: 15px; margin: 22px 0 8px; }
 .legend { display: flex; align-items: center; gap: 9px; font-size: 14px; }
 .legend::before {
@@ -231,6 +231,45 @@ dd { text-align: right; font: 12px ui-monospace, Menlo, monospace; }
   display: grid; place-items: center; min-width: 24px; height: 24px; border-radius: 50%;
   font-size: 12px; color: white; background: #24424a;
 }
+#viewpoints section:first-child button span { background: #80542c; }
+#viewpoints button[aria-haspopup]::after {
+  content: ''; width: 6px; height: 6px; flex: none;
+  border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg);
+}
+#map-areas, #directions:has([aria-pressed]) {
+  display: flex; gap: 5px; padding: 0 16px 10px;
+}
+#map-areas button, #directions button {
+  min-height: 40px;
+  padding: 6px 14px;
+  background: #edece2;
+  border-radius: 20px;
+  font-size: 14px;
+}
+#map-areas [aria-pressed=true], #directions [aria-pressed=true], #postcard button {
+  background: #24424a; color: #fffaf0;
+}
+#map-angles { width: min(480px, 94vw); }
+#back-to-map {
+  width: 44px; height: 44px; border-radius: 50%; flex: none;
+  background: #e7e2d5; font-size: 24px;
+}
+#directions:not(:has([aria-pressed])) { padding: 0 16px 16px; }
+#directions button:not([aria-pressed]) {
+  width: 100%; min-height: 48px; display: flex; align-items: center;
+  gap: 14px; background: transparent; border-top: 1px solid #e8dfd3;
+  border-radius: 0; text-align: left;
+}
+#directions button:not([aria-pressed]):hover { background: #efe7d6; }
+#directions span { font-size: 21px; color: #006d68; }
+#postcard { margin: 0; text-align: center; }
+#postcard img { display: block; width: 100%; max-height: 46dvh; object-fit: contain; background: #233940; }
+#postcard figcaption { margin-top: 10px; font-size: 13px; }
+#postcard button { padding: 12px 20px; margin: 12px 0 16px; border-radius: 24px; }
+@media (max-width: 510px) {
+  #map-areas, #directions:has([aria-pressed]) { padding-inline: 8px; gap: 3px; }
+  #map-areas button, #directions button[aria-pressed] { flex: auto; padding: 4px; font-size: 12px; }
+}
 #viewpoints small { margin-left: auto; white-space: nowrap; color: #6a6b63; }
 #credits { font-size: 13px; line-height: 1.45; color: #4a625e; }
 #credits p { margin: 10px 0; }
@@ -241,7 +280,7 @@ dd { text-align: right; font: 12px ui-monospace, Menlo, monospace; }
   .places { overflow: visible; max-height: none; }
   .places h3 { margin-top: 12px; }
   .map-bar { position: sticky; top: 0; background: #fffbf1; z-index: 1; }
-  #plan { display: block; height: auto; }
+  #plan { display: block; height: min(80vw, 48dvh); }
 }
 @media (max-width: 660px) {
   #open-map span { display: none; }

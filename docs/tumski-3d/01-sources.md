@@ -123,8 +123,21 @@
 | B1 · 28.12.2026 | GUGiK, [Modele 3D budynków LoD1 2024, Wrocław 0264](https://opendata.geoportal.gov.pl/InneDane/Budynki3D/LOD1/2024/02/0264.zip), `bf10f465db73f91decff301b4dc882a53c36487f840705345773bcd093b5ee79` | [CC BY 4.0][by], [карточка][buildings], выписка от 28.12.2026 выше | Из `0264_M-33-35-c-a-3-2.gml` извлечены высоты по ID. Изменены высоты карнизов, добавлены скаты, условные окна, башни и портал | `www/island.glb`, `www/island.json`, карта |
 | B3 · 28.12.2026 | GUGiK, [BDOT10k, Wrocław 0264, схема 2021](https://opendata.geoportal.gov.pl/bdot10k/schemat2021/GPKG/02/0264_GPKG.zip), пакет от 03.10.2026 по Last-Modified, `1ac6e6987b939d384ddff0361eadb26217434dcf9b7de59fab3975297ad40360` | [Условия GUGiK](https://www.geoportal.gov.pl/pl/dane/baza-danych-obiektow-topograficznych-bdot10k/), [карточка][bdot], использование с указанием источника по [PGiK][law] | Фрагмент `OT_BUBD_A`, `OT_PTWP_A`, `OT_SKJZ_L`, `OT_SKRP_L`, `OT_PTTR_A`, `OT_PTLZ_A`, `OT_BUIN_L`. Перенос в местные метры, упрощение, выдавливание объёмов, выделение улиц и воды, построение ограничений движения | `www/island.glb`, `www/island.json`, карта |
 | S1 · 28.12.2026 | [Storywalk 0911ec5, 14 кадров](#временные-фасады-storywalk) | Собственные материалы проекта. Автор поручил использовать их для пробы в 3D. Условия исходного проекта сохранены, публичная лицензия отсутствует | 24 фрагмента с коррекцией перспективы, упаковка в один атлас | [www/facades.jpg](../../www/facades.jpg), подпись в источниках карты, имя кадра по нажатию |
+| S1 · 28.12.2026 | [Пять открыток Storywalk 0911ec5](#открытки-storywalk) | Собственные материалы проекта на условиях Storywalk | Исходные JPEG без изменений | `www/storywalk/`, карта, точки 1, 2 и 19 |
 
 Для выбора границ использовано [описание исторического острова на сайте Вроцлава](https://www.wroclaw.pl/dla-mieszkanca/ostrow-tumski-poznaj-wroclaw). Условную границу прогулки вдоль улиц провели вручную. Формы шпилей, мостов, фасадов и посадки деревьев схематичны. Фототекстуры M1 и сторонние панорамы исключены.
+
+### Открытки Storywalk
+
+[Точки маршрута](04-implementation.md#точки-storywalk) используют два вида с другого берега и три вида из собора и с башни. Для публикации действуют те же условия проверки прав, что и для остальных материалов S1.
+
+| Исходный кадр | SHA-256 |
+| --- | --- |
+| [sunset.jpg](https://github.com/ehalina/Wroclaw/blob/0911ec5894b399910e0a6d374a264489402134d3/www/media/tumski/sunset.jpg) | `53ea4bf0144e287c83b82e9e36a8a6de8308c26e10dbec0744121705757da016` |
+| [tumski_01.jpg](https://github.com/ehalina/Wroclaw/blob/0911ec5894b399910e0a6d374a264489402134d3/www/media/tumski/tumski_01.jpg) | `9f50c16f20f12bcb078270ed168abb37823e37a156c9e5ed39427e8d4306b6b7` |
+| [tumski_02.jpg](https://github.com/ehalina/Wroclaw/blob/0911ec5894b399910e0a6d374a264489402134d3/www/media/tumski/tumski_02.jpg) | `64e41dc8be0a2286b7f9755e212a8b882fb9d3d0f42c700cb3cc8ef2859e62b0` |
+| [tumski_19.jpg](https://github.com/ehalina/Wroclaw/blob/0911ec5894b399910e0a6d374a264489402134d3/www/media/tumski/tumski_19.jpg) | `64edd29abb915177d60a5a046e5e248e0659ce5ad3e699abc0561a5ed45ca5dc` |
+| [tumski_20.jpg](https://github.com/ehalina/Wroclaw/blob/0911ec5894b399910e0a6d374a264489402134d3/www/media/tumski/tumski_20.jpg) | `6e71466ec548407011d9aeb6bc0026a900f72751d832c221ba6b4e9d9c138d14` |
 
 ### Временные фасады Storywalk
 
