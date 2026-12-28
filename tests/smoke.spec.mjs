@@ -51,6 +51,21 @@ async function checkView(page, label) {
   }
 }
 
+async function openDiagnostics(page) {
+  const button = page.getByRole('button', { name: 'Показатели 3D' });
+  await button.click();
+  const panel = page.locator('#stats');
+  await expect(panel).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async text => { window.copied = JSON.parse(text); } }
+    });
+  });
+  const copy = panel.getByRole('button', { name: 'Скопировать всё (JSON)' });
+  const view = panel.getByRole('button', { name: 'Скопировать место и взгляд' });
+  return {button,panel,copy,view};
+}
+
 test('first frame, local resources, rotation and diagnostics', async ({page}) => {
   await page.goto('/');
   await ready(page);
@@ -58,25 +73,15 @@ test('first frame, local resources, rotation and diagnostics', async ({page}) =>
   const {width, height} = page.viewportSize();
   await page.setViewportSize({ width: height, height: width });
   await checkView(page, 'rotated');
-  const button = page.getByRole('button', { name: 'Показатели 3D' });
-  await button.click();
-  await expect(page.locator('#stats')).toBeVisible();
+  const {button,panel,copy,view} = await openDiagnostics(page);
   for (const id of ['first', 'calls', 'triangles', 'buffer', 'interval']) {
     await expect(page.locator('#' + id)).toHaveText(/^[1-9]\d*/, { timeout: 10000 });
   }
-  await page.evaluate(() => {
-    Object.defineProperty(navigator, 'clipboard', {
-      value: { writeText: async text => { window.copied = JSON.parse(text); } }
-    });
-  });
-  const panel = page.locator('#stats');
-  const panelHeight = await panel.evaluate(el => el.scrollHeight);
-  const copy = panel.getByRole('button', { name: 'Скопировать всё (JSON)' });
-  const view = panel.getByRole('button', { name: 'Скопировать место и взгляд' });
+  const list = await panel.locator('dl').boundingBox();
   for (const action of [copy, view]) {
     const box = await action.boundingBox();
     expect(box.height).toBeLessThanOrEqual(32);
-    expect(box.y + box.height).toBeLessThanOrEqual((await panel.locator('dl').boundingBox()).y);
+    expect(box.y + box.height).toBeLessThanOrEqual(list.y);
   }
   await copy.click();
   const stats = await page.evaluate(() => window.copied);
@@ -94,6 +99,20 @@ test('first frame, local resources, rotation and diagnostics', async ({page}) =>
   if (!stats.gpuTimerSupported) await expect(panel.locator('#gpu')).toHaveText('н/д');
   expect(stats.speedMps).toBe(0);
   expect(stats.groundElevationM).toBeCloseTo(120.74,1);
+  await button.click();
+  await expect(panel).toBeHidden();
+});
+
+test('copy the camera pose after rotation and recover from clipboard denial', async ({page}) => {
+  await page.goto('/');
+  await ready(page);
+  const {width,height} = page.viewportSize();
+  await page.setViewportSize({width:height, height:width});
+  const {panel,copy,view} = await openDiagnostics(page);
+  await expect(page.locator('#interval')).toHaveText(/^[1-9]\d*/, { timeout: 10000 });
+  const panelHeight = await panel.evaluate(el => el.scrollHeight);
+  await copy.click();
+  const stats = await page.evaluate(() => window.copied);
   await view.click();
   const { position, direction } = await page.evaluate(() => window.copied);
   expect(position).toEqual({ x: stats.position.x, y: stats.position.z });
@@ -103,8 +122,6 @@ test('first frame, local resources, rotation and diagnostics', async ({page}) =>
   await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('Denied'); }; });
   await view.click();
   expect(JSON.parse(await page.locator('#copy-text').inputValue())).toEqual({ position, direction });
-  await button.click();
-  await expect(page.locator('#stats')).toBeHidden();
 });
 
 test('local paving and leaves load once, pond ripples move with the camera at rest', async ({page}) => {
@@ -131,7 +148,9 @@ test('local paving and leaves load once, pond ripples move with the camera at re
   expect(errors).toEqual([]);
   const initial = await water();
   await expect.poll(async () => initial.equals(await water())).toBe(false);
-  expect(textures.sort()).toEqual(['canopy.webp','lawn.webp','stone.webp']);
+  expect(textures.sort()).toEqual([
+    'canopy.webp','fans.png','granite.png','lawn.webp','setts.png','stone.webp'
+  ]);
 });
 
 test('island ambience starts on demand, loops and stops', async ({page}) => {

@@ -43,45 +43,136 @@ export function visibleGround(geometry) {
 // intersections, across terrain triangles and after a camera jump.
 export async function surfaceMaps() {
   const loader = new THREE.TextureLoader();
-  const [stone,lawn,leaves] = await Promise.all([
+  const [stone,lawn,leaves,setts,fans,granite] = await Promise.all([
     loader.loadAsync('./environment/stone.webp'),
     loader.loadAsync('./environment/lawn.webp'),
-    loader.loadAsync('./environment/canopy.webp')
+    loader.loadAsync('./environment/canopy.webp'),
+    loader.loadAsync('./environment/setts.png'),
+    loader.loadAsync('./environment/fans.png'),
+    loader.loadAsync('./environment/granite.png')
   ]);
-  for (const map of [stone, lawn, leaves]) {
-    map.colorSpace = THREE.SRGBColorSpace;
+  for (const map of [stone,lawn,leaves]) map.colorSpace = THREE.SRGBColorSpace;
+  const maps = {stone,lawn,leaves,setts,fans,granite};
+  for (const map of Object.values(maps)) {
     if (map !== leaves) {
       map.wrapS = map.wrapT = THREE.RepeatWrapping;
-      map.anisotropy = 4;
+      // Bound the filtering work for the repeated relief samples.
+      map.anisotropy = map.colorSpace === THREE.SRGBColorSpace ? 4 : 2;
     }
   }
-  return {stone,lawn,leaves};
+  return maps;
 }
 
-export function bridgeDeck({stone}) {
-  const mat = new THREE.MeshLambertMaterial({map:stone,vertexColors:true,side:THREE.DoubleSide});
-  mat.onBeforeCompile = shader => {
-    shader.vertexShader = 'attribute float _surface; varying float deck;\n'+shader.vertexShader
-      .replace('#include <uv_vertex>',`#include <uv_vertex>
-        deck = _surface;
-        vMapUv = vec2(position.z-position.x*.169,position.x+position.z*.169)*.31;`);
-    shader.fragmentShader = 'varying float deck;\n'+shader.fragmentShader
-      .replace('#include <map_fragment>', '')
-      .replace('#include <color_fragment>',`#include <color_fragment>
-        if (deck>.5) diffuseColor.rgb = texture2D(map,vMapUv).rgb;`);
-  };
-  return mat;
-}
+// The projection and its inverse use the same local axes along Katedralna.
+// R = relief, G = stone tone, B = perceptual roughness. Sample slopes in
+// texture space so neither screen size nor FOV changes their physical scale.
+const relief = `
+  uniform sampler2D setts, fans, granite, lawn, stone;
+  const mat2 street = mat2(.986, .166, -.166, .986);
 
-// _surface in the GLB: yard, carriageway, gutter, edging, garden path,
-// grass, sidewalk slabs, vertical quay. All three corners share the same ID.
-export function paving({stone,lawn}) {
-  const material = new THREE.MeshLambertMaterial({map:stone,side:THREE.DoubleSide});
+  vec3 sett(sampler2D pattern, vec2 p, mat2 footprint, vec2 metres,
+            vec2 eye, float depth, float height, out vec2 slope) {
+    vec2 uv = p / metres;
+    vec2 dx = footprint[0] / metres, dy = footprint[1] / metres;
+    vec2 texel = 1. / vec2(textureSize(pattern,0));
+    // Bound the apparent shift to a few mm. Shifting by a full joint width
+    // at a grazing angle would fold the lip back across the seam.
+    if (depth < 9.) {
+      float h = textureGrad(pattern,uv,dx,dy).r;
+      float shift = (h-.68) * height * .32 * (1.-smoothstep(3.,9.,depth));
+      uv += eye * shift / metres;
+    }
+    slope = vec2(0.);
+    if (depth >= 18.) return textureGrad(pattern,uv,dx,dy).rgb;
+    // Fit a plane to three samples centred around uv. The same three taps
+    // filter the pigment and wear on small features at oblique angles.
+    vec3 a = textureGrad(pattern,uv+texel*vec2(-.866,.5),dx,dy).rgb;
+    vec3 b = textureGrad(pattern,uv+texel*vec2( .866,.5),dx,dy).rgb;
+    vec3 c = textureGrad(pattern,uv-vec2(0.,texel.y),dx,dy).rgb;
+    vec2 gradient = vec2((b.r-a.r)/1.732, (a.r+b.r-2.*c.r)/3.);
+    slope = -gradient * height / (texel * metres) * (1.-smoothstep(9.,18.,depth));
+    return (a+b+c)/3.;
+  }
+
+  vec3 slab(vec2 p, float depth, out vec2 slope, out float finish) {
+    vec2 span = vec2(.89,.66);
+    vec2 q = p/span;
+    q.x += .49*mod(floor(q.y),2.);
+    vec2 cell = fract(q)-.5;
+    vec2 gap = (.5-abs(cell))*span;
+    float edge = smoothstep(.001,.017,min(gap.x,gap.y));
+    float tone = sin(dot(floor(q),vec2(57.3,19.41)));
+    float nearby = 1.-smoothstep(5.,16.,depth);
+    slope = sign(cell)*(.48*(1.-edge)*nearby)*step(gap,gap.yx);
+    finish = .76-.21*edge;
+    return vec3(.38,.343,.294)*(.92+.103*tone)*mix(1.,.28+.72*edge,nearby);
+  }
+`;
+
+// Ground _surface: yard, carriageway, gutter, edging, garden path, grass,
+// sidewalk slabs, vertical quay. Bridge deck and metal use kinds 8 and 9.
+const surface = `
+  vec2 slope = vec2(0.);
+  float finish = 1.;
+  vec2 p = site.xz * street;
+  float depth = length(vViewPosition);
+  float wash = sin(p.x*.33+p.y*.48)*sin(p.y*.82-p.x*.21);
+  vec2 bend = vec2(sin(p.y*2.+wash)+sin(p.x*.67), sin(p.x*1.63)+cos(p.y*.29))*.014;
+  vec2 coord = (p+bend+.045*sin(p.yx*.63)).yx;
+  mat2 footprint = mat2(dFdx(coord),dFdy(coord));
+  if (abs(kind-7.)<.5) {
+    diffuseColor.rgb = texture2D(stone,vec2(site.x+site.z,site.y)*vec2(.22,.25)).rgb;
+  } else if (abs(kind-5.)<.5) {
+    vec3 blades = texture2D(lawn,(p+bend)*.365).rgb;
+    vec3 patches = texture2D(lawn,vec2(-p.y,p.x)*.093).rgb;
+    diffuseColor.rgb = mix(blades,patches,.22)*vec3(.87,.86,1.2)*(1.+.2*wash);
+  } else if (kind < 8.5) {
+    vec3 mineral = texture2D(granite,p*.92).rgb;
+    vec3 grain = texture2D(granite,vec2(p.y,-p.x)*2.65).rgb;
+    float grit = mineral.b*.63 + grain.b*.37 - .5;
+    float cloud = texture2D(granite,p*.053).b - .5;
+    vec3 rock;
+    if (abs(kind-6.)<.5 || abs(kind-3.)<.5) {
+      rock = slab(p+.18*bend+.008*grit,depth,slope,finish);
+    } else {
+      bool deck = kind>7.5;
+      bool road = abs(kind-1.)<.5 || deck;
+      bool gutter = abs(kind-2.)<.5;
+      vec3 view = transformDirectionByInverseViewMatrix(normalize(vViewPosition),viewMatrix);
+      vec2 eye = (view.xz * street).yx;
+      vec3 fields;
+      if (road || gutter) {
+        vec2 size = deck ? vec2(4.65,2.77) : (road ? vec2(3.28,2.86) : vec2(2.26,2.));
+        fields = sett(setts,coord,footprint,size,eye,depth,.02,slope);
+      } else {
+        vec2 size = kind>3.5 ? vec2(1.95,1.87) : vec2(2.31,2.18);
+        fields = sett(fans,coord,footprint,size,eye,depth,.015,slope);
+      }
+      slope = slope.yx;
+      float crown = smoothstep(.12,.65,fields.r);
+      float tone = fields.g-.5;
+      vec3 base = road ? vec3(.18,.157,.142) : vec3(.267,.22,.169);
+      vec3 tint = vec3(1.+.46*tone,1.,1.-.62*tone);
+      rock = base*tint*(1.+.98*tone)*(.11+.48*crown+.46*fields.r);
+      if (gutter) rock *= .48;
+      finish = fields.b;
+    }
+    diffuseColor.rgb = rock*max(.3,1.+grit*1.72+cloud*.78+.12*wash);
+    slope += (mineral.rg-.5)*.81 + (grain.gr-.5)*.57;
+    finish = clamp(finish-grit*.21+cloud*.17+smoothstep(5.,23.,depth)*.16,.29,1.);
+  }
+`;
+
+function pavingMaterial(maps, bridge) {
+  const material = new THREE.MeshStandardMaterial({side:THREE.DoubleSide, vertexColors:bridge});
+  material.customProgramCacheKey = () => bridge ? 'bridge' : 'ground';
   material.onBeforeCompile = shader => {
-    shader.uniforms.lawn = {value:lawn};
-    const varying = 'varying vec3 site; varying float surface;\n';
+    for (const key of ['setts','fans','granite','stone','lawn']) shader.uniforms[key] = {value:maps[key]};
+    const varying = 'varying vec3 site; varying float kind;\n';
     shader.vertexShader = varying+'attribute float _surface;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\n site = position; surface = _surface;');
+      '#include <begin_vertex>', `#include <begin_vertex>
+      site = position;
+      kind = ${bridge ? '9. - _surface' : '_surface'};`);
     // Four ordinary depth reads also work on devices without usable hardware
     // PCF. Interpolate the visibility values, never the depth itself.
     const shadow = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
@@ -95,49 +186,17 @@ export function paving({stone,lawn}) {
           textureLod(shadowMap,uv0+vec2(0.,1.)/shadowMapSize,0.).r,
           textureLod(shadowMap,uv0+1./shadowMapSize,0.).r));
         shadow=mix(mix(visibility.x,visibility.y,w.x),mix(visibility.z,visibility.w,w.x),w.y);`);
-    shader.fragmentShader = varying+'uniform sampler2D lawn;\n'+shader.fragmentShader
+    shader.fragmentShader = varying+relief+shader.fragmentShader
       .replace('#include <shadowmap_pars_fragment>',shadow)
-      .replace('#include <map_fragment>', `
-        vec2 p = vec2(site.x + site.z*.169, site.z - site.x*.169);
-        float depth = length(vViewPosition);
-        float wash = sin(p.x*.33+p.y*.48)*sin(p.y*.82-p.x*.21);
-        vec2 bend = vec2(sin(p.y*2.+wash)+sin(p.x*.67), sin(p.x*1.63)+cos(p.y*.29))*.014;
-        float grass = float(abs(surface-5.)<.25);
-        float slab = float(abs(surface-6.)<.25);
-        float gutter = float(abs(surface-2.)<.25);
-        float road = float(abs(surface-1.)<.25);
-        float quay = float(surface>6.75);
-        vec2 uv = mix(p+bend,(p+bend).yx,road) * mix(.429,.31,road);
-        uv = mix(uv,vec2(p.y,p.x)*.59,gutter);
-        uv = mix(uv,vec2(site.x+site.z,site.y)*vec2(.22,.25),quay);
-        vec3 granite = texture2D(map,uv).rgb;
-        float lum = dot(granite,vec3(.27,.6,.13));
-        vec3 pavingColor = mix(granite,lum*vec3(1.,.96,.93),.26);
-        pavingColor *= mix(vec3(1.48,1.42,1.28),vec3(.9,.92,1.04),road);
-        pavingColor *= 1.-gutter*.64;
-        if (slab>.5) {
-          vec2 co = p/vec2(.79,.62);
-          vec2 d = abs(fract(co+.5)-.5) / max(fwidth(co),vec2(.001));
-          float edge = smoothstep(.16,1.3,min(d.x,d.y)) * .45 + .55;
-          float tone = .96+.04*sin(dot(floor(co),vec2(57.3,19.41)));
-          pavingColor = vec3(.51,.443,.36) * (lum*.53+.88)*tone*mix(edge,1.,smoothstep(8.,30.,depth));
-        }
-        if (grass>.5) {
-          vec3 blades = texture2D(lawn,(p+bend)*.365).rgb;
-          vec3 patches = texture2D(lawn,vec2(-p.y,p.x)*.093).rgb;
-          pavingColor = mix(blades,patches,.22)*vec3(.87,.86,1.2);
-          pavingColor *= (1.+.2*wash);
-        }
-        diffuseColor.rgb = pavingColor*(.99+.078*wash);
-      `)
-      .replace('#include <opaque_fragment>', `
-        // Uneven sheen of well worn granite towards the morning light.
-        vec3 ray = transformDirectionByInverseViewMatrix(normalize(-vViewPosition),viewMatrix);
-        float lobe = pow(max(0.,dot(reflect(ray,vec3(0.,1.,0.)),normalize(vec3(.73,.54,.782)))),12.);
-        float exposed = smoothstep(.035,.19,reflectedLight.directDiffuse.r);
-        outgoingLight += vec3(1.,.79,.47)*lobe*lum*exposed*.86*(1.-grass)*(1.-quay);
-        #include <opaque_fragment>
+      .replace('#include <color_fragment>','#include <color_fragment>\n'+surface)
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor = finish;')
+      .replace('#include <normal_fragment_maps>',`
+        vec2 perturbation = street*slope;
+        normal = normalize(normal + mat3(viewMatrix)*vec3(perturbation.x,0.,perturbation.y));
       `);
   };
   return material;
 }
+
+export const paving = maps => pavingMaterial(maps,false);
+export const bridgeDeck = maps => pavingMaterial(maps,true);

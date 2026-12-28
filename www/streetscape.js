@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import { mergeGeometries } from './vendor/three/utils/BufferGeometryUtils.js';
+import { kerbGeometry, kerbMaterial } from './kerb.js';
 import { groundHeight } from './terrain.js';
 
 const iron = 0x343936, trim = 0x5e6256, brass = 0xb48b4e;
@@ -136,7 +137,7 @@ function planter() {
   return m.finish();
 }
 
-function spans(lines, step, terrain) {
+function spans(lines, step, terrain, jitter=0) {
   const matrices=[];
   for (const line of lines) {
     for (let i=1;i<line.length;i++) {
@@ -144,27 +145,20 @@ function spans(lines, step, terrain) {
       const length=Math.hypot(dx,dz);
       if (length<.01) continue;
       const n = Math.max(1,Math.round(length/step));
-      let y=groundHeight(terrain,x,z);
-      for (let j=0;j<n;j++) {
-        const a=x+dx*j/n, b=z+dz*j/n;
-        const end=groundHeight(terrain,a+dx/n,b+dz/n);
+      let y=groundHeight(terrain,x,z), t=0;
+      for (let j=1;j<=n;j++) {
+        // Shift interior joints together, keeping both ends on the path.
+        const next=j===n ? 1 : (j+jitter*Math.sin(x*34+z*13+j*5.7+j*j))/n;
+        const end=groundHeight(terrain,x+dx*next,z+dz*next);
         matrices.push(new THREE.Matrix4().makeBasis(
-          vector(dx/n,end-y,dz/n),up,vector(-dz/length,0,dx/length)
-        ).setPosition(a,y,b));
+          vector(dx*(next-t),end-y,dz*(next-t)),up,vector(-dz/length,0,dx/length)
+        ).setPosition(x+dx*t,y,z+dz*t));
         y=end;
+        t=next;
       }
     }
   }
   return matrices;
-}
-
-function curb() {
-  const m=assembly();
-  // A narrow bevel catches the light. The block is slightly shorter than the
-  // pitch, exposing the underlying joint between consecutive stones.
-  m.box(.5,-.025,0,.99,.157,.211,0x837768);
-  m.box(.5,.059,0,.98,.024,.185,0xb7a58d);
-  return m.finish();
 }
 
 function hedgerow() {
@@ -222,7 +216,7 @@ function contactShadow() {
   return disc;
 }
 
-export function streetscape({decor,terrain}, leaves) {
+export function streetscape({decor,terrain}, leaves, granite) {
   const group = new THREE.Group();
   const solid = new THREE.MeshLambertMaterial({vertexColors:true});
   const foliage = new THREE.MeshLambertMaterial({
@@ -295,9 +289,10 @@ export function streetscape({decor,terrain}, leaves) {
   batch('Garden railings',rail(true),solid,along(decor.fence,1.9),93);
   batch('Cut hedges',hedgerow(),new THREE.MeshLambertMaterial({map:leaves,vertexColors:true}),
     along(decor.hedges,1.3),140);
-  const stones=along(decor.curbs,1.16);
-  stones.forEach((s,i)=>{ s.color=new THREE.Color().setScalar(.85+.13*Math.cos(i*13.4)); });
-  batch('Kerbstones',curb(),solid,stones,62,false);
+  const stones=spans(decor.curbs,1.04,terrain,.17).map((matrix,i)=>({
+    matrix, color:new THREE.Color().setScalar(.86+.14*Math.cos(i*13.4))
+  }));
+  batch('Kerbstones',kerbGeometry(),kerbMaterial(granite),stones,62);
 
   const boxes=[];
   const palette=[0xfff0c3,0xe5e8bd,0xaccda1,0xbed9b8,0xffcb76,0xb8daac];

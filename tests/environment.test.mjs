@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { PNG } from 'pngjs';
 import * as THREE from '../www/vendor/three/three.module.js';
 import { GLTFLoader } from '../www/vendor/three/loaders/GLTFLoader.js';
 import { streetscape } from '../www/streetscape.js';
@@ -68,8 +69,56 @@ test('terrain and bridge decks keep one surface per triangle across material sea
   }
 });
 
+test('paving maps have recessed matte joints and differently worn stone faces', () => {
+  for (const name of ['setts','fans']) {
+    const bytes=readFileSync(new URL('../www/environment/'+name+'.png',import.meta.url));
+    const {width,height,data}=PNG.sync.read(bytes);
+    let joints=0, faces=0, seamRoughness=0, faceRoughness=0;
+    const wear=new Set();
+    for (let i=0;i<data.length;i+=4) {
+      if (data[i]<60) {
+        joints++;
+        seamRoughness+=data[i+2];
+      } else if (data[i]>170) {
+        faces++;
+        faceRoughness+=data[i+2];
+        wear.add(data[i+2]);
+      }
+    }
+    assert(joints>width*height*.04 && faces>width*height*.3);
+    assert(seamRoughness/joints > faceRoughness/faces + 65);
+    assert(wear.size>32);
+  }
+});
+
+test('granite kerbs have bevels and varied lengths without drifting off the surveyed line', () => {
+  const granite=new THREE.Texture();
+  const decor={...map.decor,curbs:[[[-16,-52],[-5,-52]]]};
+  const {group,refresh}=streetscape({...map,decor},new THREE.Texture(),granite);
+  refresh(-16,-52);
+  const mesh=group.getObjectByName('Kerbstones');
+  assert.equal(mesh.material.normalMap,granite);
+  const {position,normal,uv}=mesh.geometry.attributes;
+  assert.equal(uv.count,position.count);
+  const bevels=new Set();
+  for (let i=0;i<position.count;i++) {
+    if (normal.getY(i)>.4 && normal.getY(i)<.9) bevels.add(Math.sign(normal.getZ(i)));
+  }
+  assert(bevels.has(-1) && bevels.has(1));
+  const matrix=new THREE.Matrix4(), sizes=new Set();
+  let x=-16;
+  for (let i=0;i<mesh.count;i++) {
+    mesh.getMatrixAt(i,matrix);
+    assert(Math.abs(matrix.elements[12]-x)<.00001);
+    const length=matrix.elements[0];
+    sizes.add(Math.round(length*100));
+    x+=length;
+  }
+  assert(sizes.size>3 && Math.abs(x+5)<.00001);
+});
+
 test('nearby scenery follows terrain, with one crown per trunk and fewer distant details', () => {
-  const {group,refresh}=streetscape(map,new THREE.Texture());
+  const {group,refresh}=streetscape(map,new THREE.Texture(),new THREE.Texture());
   const count = name => group.getObjectByName(name).count;
   const matrix = new THREE.Matrix4();
   for (const [x,z,feature] of [[-16,-52,'Lindens'],[155,113,'Quay railings'],

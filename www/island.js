@@ -37,6 +37,6 @@ export async function loadIsland() {
     if (!mesh.castShadow) mesh.renderOrder = 1;
   });
   const water = riverSurface(model.getObjectByName('Water'));
-  const scenery = streetscape(map,maps.leaves);
+  const scenery = streetscape(map,maps.leaves,maps.granite);
   return {model,map,water,scenery,maps};
 }
