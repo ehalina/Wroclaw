@@ -43,7 +43,21 @@
     <p id="controls"><kbd>WASD</kbd> ходьба <span>·</span> <kbd>Shift</kbd> бег <span>·</span> Зажмите правую кнопку для обзора <span>·</span> <kbd>M</kbd> карта</p>
     <div id="stick" hidden aria-hidden="true"><div></div></div>
     <section id="stats" hidden>
-      <h2>Показатели 3D</h2>
+      <div class="stats-heading">
+        <h2>Показатели 3D</h2>
+        <p id="copy-result" role="status"></p>
+        <button type="button" id="copy-stats" aria-label="Скопировать всё (JSON)" title="Скопировать всё (JSON)" disabled>
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+            <rect x="8" y="8" width="13" height="13" rx="2"/>
+            <path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/>
+          </svg>
+        </button>
+        <button type="button" id="copy-view" aria-label="Скопировать место и взгляд" title="Скопировать место и взгляд">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 3 3 11l8 2 2 8z"/>
+          </svg>
+        </button>
+      </div>
       <dl>
         <dt>Первый кадр</dt><dd id="first"></dd>
         <dt>Буфер</dt><dd id="buffer"></dd>
@@ -53,11 +67,6 @@
         <dt>Место X, Z</dt><dd id="position"></dd>
         <dt>Скорость</dt><dd id="speed"></dd>
       </dl>
-      <div class="copy-actions">
-        <button type="button" id="copy-stats" disabled>Скопировать всё (JSON)</button>
-        <button type="button" id="copy-view">Скопировать место и взгляд</button>
-      </div>
-      <p id="copy-result" role="status"></p>
       <textarea id="copy-text" aria-label="JSON для копирования" readonly hidden></textarea>
     </section>
     <dialog id="island-map" aria-labelledby="map-title">

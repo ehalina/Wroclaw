@@ -104,16 +104,25 @@ button:focus-visible { outline: 3px solid #bd682d; outline-offset: 3px; }
   padding: 17px 19px;
   font-size: 13px;
 }
-.copy-actions { display: grid; gap: 6px; margin-top: 14px; }
-.copy-actions button {
-  min-height: 44px;
-  border-radius: 12px;
-  background: #21383f;
-  color: #fffaf0;
-  font-weight: 600;
+.stats-heading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: -7px -7px 5px 0;
 }
-.copy-actions button:active { background: #41616a; }
-#copy-result:not(:empty) { margin-top: 8px; text-align: center; }
+.stats-heading h2, #copy-result { margin: 0 auto 0 0; }
+.stats-heading:has(#copy-result:not(:empty)) h2, #copy-result:empty { display: none; }
+#copy-result { color: #285d4f; font-weight: 600; }
+.stats-heading button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: #21383f10;
+}
+.stats-heading button:hover, .stats-heading button:active { background: #21383f; color: #fffaf0; }
 #copy-text { width: 100%; margin-top: 6px; font-size: 16px; }
 h2 { font-size: 15px; margin-bottom: 12px; }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 9px; }

@@ -69,18 +69,28 @@ test('first frame, local resources, rotation and diagnostics', async ({page}) =>
       value: { writeText: async text => { window.copied = JSON.parse(text); } }
     });
   });
-  await page.locator('#copy-stats').click();
+  const panel = page.locator('#stats');
+  const panelHeight = await panel.evaluate(el => el.scrollHeight);
+  const copy = panel.getByRole('button', { name: 'Скопировать всё (JSON)' });
+  const view = panel.getByRole('button', { name: 'Скопировать место и взгляд' });
+  for (const action of [copy, view]) {
+    const box = await action.boundingBox();
+    expect(box.height).toBeLessThanOrEqual(32);
+    expect(box.y + box.height).toBeLessThanOrEqual((await panel.locator('dl').boundingBox()).y);
+  }
+  await copy.click();
   const stats = await page.evaluate(() => window.copied);
   expect(stats.buffer).toEqual(await page.locator('#view').evaluate(({width,height}) => ({width,height})));
   for (const key of ['firstFrameMs', 'frameMs', 'calls', 'triangles']) expect(stats[key]).toBeGreaterThan(0);
   expect(stats.speedMps).toBe(0);
-  await page.locator('#copy-view').click();
+  await view.click();
   const { position, direction } = await page.evaluate(() => window.copied);
   expect(position).toEqual({ x: stats.position.x, y: stats.position.z });
   expect(Math.hypot(direction.x, direction.y, direction.z)).toBeCloseTo(1, 6);
   await expect(page.locator('#copy-result')).toHaveText('Скопировано');
+  expect(await panel.evaluate(el => el.scrollHeight)).toBe(panelHeight);
   await page.evaluate(() => { navigator.clipboard.writeText = async () => { throw new Error('Denied'); }; });
-  await page.locator('#copy-view').click();
+  await view.click();
   expect(JSON.parse(await page.locator('#copy-text').inputValue())).toEqual({ position, direction });
   await button.click();
   await expect(page.locator('#stats')).toBeHidden();
