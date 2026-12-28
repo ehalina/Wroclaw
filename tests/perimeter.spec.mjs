@@ -27,6 +27,7 @@ test('banks only exist on the dev server and toggle independently of Storywalk',
     expect(params.get('map_action')).toBe('pano');
     expect(params.get('viewpoint')).toBe('51.112843,17.047242');
     expect(Number(params.get('heading'))).toBeCloseTo(179.2,0);
+    await page.keyboard.press('KeyF');
     await page.keyboard.press('KeyB');
     await expect(street).toBeHidden();
     await expect(page.locator('#facades')).toHaveAttribute('aria-pressed','true');

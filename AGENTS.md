@@ -17,6 +17,8 @@
 
 Для оформления 3D-зданий Тумского острова используйте проектный скилл [`$skin-building`](.agents/skills/skin-building/SKILL.md) и [руководство по стилю Storywalk](docs/tumski-3d/STYLE.md).
 
+У меша `Cathedral` материал и UV связаны с [экспортёром](scripts/island/masonry.py) и [шейдером](www/cathedral.js). При изменениях сверять [карточку Katedra](docs/tumski-3d/buildings/2881C5D6-CAA2-CEB0-E053-CC2BA8C034D4.md), включая контрольный ракурс автора, три режима и возврат к нейтральному виду при ошибке загрузки.
+
 В [окружении острова](docs/tumski-3d/04-implementation.md#окружение-острова) атрибут `_SURFACE` и границы участков GLB связаны с `www/surfaces.js`. Расстановку деревьев, фонарей и оград хранит `island.json → decor`. Источник разметки — [экспортёр](scripts/island/streetscape.py). Отрисовка и столкновения используют одни координаты. [Исходники текстур и команды упаковки](non_runtime_assets/environment/README.md) лежат вне веб-пакета. Карты мощения пересобираются через `node scripts/island/paving.mjs`. Каналы PNG содержат линейные данные материала, сохраняйте их без преобразования в sRGB.
 
 ### Required Reading (in order):

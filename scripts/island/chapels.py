@@ -3,7 +3,7 @@ from math import cos, sin, pi, tau
 
 from geometry import radial, rectangle
 from masonry import (Face, block, finial, hoop, turned, WEST, NORTH, SOUTH, EAST,
-                     WALL, ASHLAR, PLINTH, EDGE, ROOF, CAP)
+                     WALL, ASHLAR, PLINTH, EDGE, ROOF, CAP, PLASTER, TILE, RIB)
 
 
 def drum(m, x, z, radius, bottom, top, count, windows, color):
@@ -37,12 +37,12 @@ def dome(m, x, z, r, spring, crown):
         path = [[(x+(s+.047)*cos(a+j),y+.043,z+(s+.047)*sin(a+j))
                  for j in (-.013,.013)] for y,s in profile]
         for (p,q),(u,v) in zip(path,path[1:]):
-            m.quad(p,u,v,q,PLINTH)
+            m.quad(p,u,v,q,RIB)
     lantern(m,x,z,crown-.07,r*.236,4.27)
 
 
 def rotunda(m, x, z, r, bottom, eaves, crown):
-    drum(m,x,z,r,bottom,eaves,12,[(0,1.96,1.72,6.97,1,.5)],ASHLAR)
+    drum(m,x,z,r,bottom,eaves,12,[(0,1.96,1.72,6.97,1,.5)],PLASTER)
     m.prism(radial(x,z,r+.11,12,pi/12),bottom,1,PLINTH)
     for y in (1,7.44,eaves-.38):
         m.prism(radial(x,z,r+.27,12,pi/12),y,y+.23,EDGE)
@@ -95,7 +95,7 @@ def lady_chapel(m, bottom):
 
 def sacristy(m, bottom):
     # South range with its own steep gable and stepped outer buttresses.
-    m.ridge(rectangle(63.16,16.2,14.4,10.59),8.83,8.93,WALL,ROOF,8.81)
+    m.ridge(rectangle(63.16,16.2,14.4,10.59),8.83,8.93,WALL,TILE,8.81)
     f = Face(m,63.16,21.32,SOUTH)
     f.wall(14.4,bottom,8.83,[(p,3.05,2.36,7.88,3) for p in (-4.15,.09,4.27)])
     f.bar(0,bottom,14.4,1.15-bottom,.14,.29,PLINTH)
@@ -109,7 +109,7 @@ def sacristy(m, bottom):
     Face(m,73.43,21.77,SOUTH).wall(6.17,bottom,7.96,[(0,1.64,2.53,6.97,4)])
     Face(m,76.515,16.59,EAST).wall(10.36,bottom,7.96)
     Face(m,70.345,16.59,WEST).wall(10.36,bottom,7.96)
-    m.ridge(rectangle(73.43,16.6,6.25,10.64),7.92,4.18,WALL,ROOF,7.85)
+    m.ridge(rectangle(73.43,16.6,6.25,10.64),7.92,4.18,WALL,TILE,7.85)
     Face(m,73.43,21.77,SOUTH).bar(0,1.44,6.35,.2,.17,.28)
 
 
@@ -127,7 +127,7 @@ def chapels(m, bottom):
             f = Face(m,x+nx*w/2,z+nz*d/2,(nx,nz))
             span = d if nx else w
             windows = [(i*span*.24,1.2,1.58,h-.6,1,.5) for i in (-1,1)] if nz*z>0 or nx>0 else []
-            f.wall(span,bottom,h,windows,ASHLAR)
+            f.wall(span,bottom,h,windows,PLASTER)
             f.bar(0,h-.19,span+.27,.22,.17,.26,EDGE)
         m.ridge(rectangle(x,z,w+.32,d+.34),h,1.56,ASHLAR,CAP,h-.03)
     drum(m,73.41,-14.05,3.65,bottom,8.14,8,[(0,1.89,2.12,7.48,3)],WALL)

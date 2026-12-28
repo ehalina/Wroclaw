@@ -10,6 +10,8 @@ const mapButton = document.getElementById('open-map');
 const mapDialog = document.getElementById('island-map');
 const facadeButton = document.getElementById('facades');
 const facadeInfo = document.getElementById('facade-info');
+const cathedral = document.getElementById('katedra');
+const modes = cathedral.querySelectorAll('button');
 let facadeTimer;
 let tap;
 const copyStats = document.getElementById('copy-stats');
@@ -69,6 +71,17 @@ facadeButton.onclick = () => {
   requestFrame();
 };
 
+modes.forEach((button,index) => {
+  button.onclick = () => {
+    if (cathedral.hidden) return;
+    if (scene.facades) scene.facades.visible = false;
+    updateFacades();
+    scene.showSkin(index+1);
+    modes.forEach(item => item.setAttribute('aria-pressed',String(item===button)));
+    requestFrame();
+  };
+});
+
 // A short tap can inspect a print on either half of the touch controls.
 canvas.addEventListener('pointerdown', event => {
   facadeInfo.hidden = true;
@@ -97,7 +110,7 @@ function message(text) {
   status.querySelector('p').textContent = text;
   status.hidden = false;
   retry.hidden = false;
-  stats.hidden = toggle.hidden = true;
+  stats.hidden = toggle.hidden = cathedral.hidden = true;
   mapDialog.close();
   mapButton.disabled = sound.disabled = facadeButton.disabled = true;
   facadeInfo.hidden = true;
@@ -146,6 +159,7 @@ function draw(now) {
       toggle.disabled = false;
       mapButton.disabled = sound.disabled = false;
       updateFacades();
+      cathedral.hidden = !scene.showSkin;
       canvas.dataset.state = 'ready';
     }
     if (!stats.hidden) {
@@ -250,8 +264,10 @@ toggle.onclick = () => {
 };
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !mapDialog.open && !stats.hidden) toggle.click();
-  if (event.code === 'KeyF' && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey &&
-      !mapDialog.open && !event.target.matches?.('input, textarea, select')) facadeButton.click();
+  if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || mapDialog.open ||
+      event.target.matches?.('input, textarea, select')) return;
+  if (event.code === 'KeyF') facadeButton.click();
+  if (/^Digit[123]$/.test(event.code)) modes[Number(event.code.at(-1))-1].click();
 });
 document.addEventListener('visibilitychange', () => { syncSound(); refresh(); });
 window.addEventListener('pagehide', event => {

@@ -8,7 +8,10 @@ test('Storywalk prints, identification, map and a reversible switch on the same 
   await page.goto('/');
   const button = page.getByRole('button',{name:'Фасады'});
   const caption = page.locator('#facade-info');
-  await expect(button).toHaveAttribute('aria-pressed','true',{timeout:15000});
+  await expect(button).toBeEnabled({timeout:15000});
+  await expect(button).toHaveAttribute('aria-pressed','false');
+  await page.keyboard.press('KeyF');
+  await expect(button).toHaveAttribute('aria-pressed','true');
   const {width,height} = page.viewportSize();
   const centre = async () => {
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));

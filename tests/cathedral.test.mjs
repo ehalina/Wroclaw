@@ -29,3 +29,30 @@ test('two full roof slopes, measured spires and a recessed west door', () => {
   assert.ok(pier.distance<4.2 && door.distance>7.5 && door.distance<7.8);
   assert.ok(hit(-6,6.6,0,east).distance>4.5);
 });
+
+test('every triangle has one finish, positive UV area and metre-scale edges', () => {
+  const {attributes:{position:p,uv,_masonry:finish},index} = cathedral.geometry;
+  assert.equal(uv.count,p.count);
+  assert.equal(finish.count,p.count);
+  const a = new THREE.Vector2(), b = new THREE.Vector2(), d = new THREE.Vector2();
+  const x = new THREE.Vector3(), y = new THREE.Vector3();
+  const ids = new Set();
+  for (let i=0;i<index.count;i+=3) {
+    const start = index.getX(i);
+    const kind = finish.getX(start)*255;
+    ids.add(Math.round(kind));
+    for (let j=0;j<3;j++) {
+      const first = index.getX(i+j), second = index.getX(i+(j+1)%3);
+      assert.equal(finish.getX(first)*255,kind);
+      x.fromBufferAttribute(p,first);
+      y.fromBufferAttribute(p,second);
+      a.fromBufferAttribute(uv,first);
+      b.fromBufferAttribute(uv,second);
+      // Positions are rounded to the nearest millimetre in all three axes.
+      assert.ok(Math.abs(a.distanceTo(b)-x.distanceTo(y))<.002);
+    }
+    d.fromBufferAttribute(uv,index.getX(i+1));
+    assert.ok(b.sub(a).cross(d.sub(a))>0);
+  }
+  assert.deepEqual([...ids].sort((a,b)=>a-b),Array.from({length:16},(_,i)=>i+1));
+});

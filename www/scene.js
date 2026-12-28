@@ -64,7 +64,7 @@ function morningSky(sun) {
 }
 
 export async function createScene(canvas, context, requestFrame) {
-  const [{ model, map, water, scenery, maps }, atlas] = await Promise.all([loadIsland(),loadAtlas()]);
+  const [{ model, map, water, scenery, maps, showSkin, skin }, atlas] = await Promise.all([loadIsland(),loadAtlas()]);
   const facades = atlas && createFacades(atlas,map);
   const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
   renderer.info.autoReset = false;
@@ -112,10 +112,8 @@ export async function createScene(canvas, context, requestFrame) {
   }
   visit(views[0]);
   const inspection = cathedralViews.get(new URLSearchParams(location.search).get('katedra'));
-  if (inspection) {
-    if (facades) facades.visible = false;
-    visit(inspection);
-  }
+  if (facades) facades.visible = false;
+  if (inspection) visit(inspection);
   renderer.shadowMap.needsUpdate = true;
 
   function resize() {
@@ -129,7 +127,7 @@ export async function createScene(canvas, context, requestFrame) {
   }
 
   return {
-    resize, visit, map, camera, facades,
+    resize, visit, map, camera, facades, showSkin,
     get elevation() { return map.terrain.datum + camera.position.y - eyeHeight; },
     inspect(point) { return inspectFacade(facades, model, camera, point); },
     resetInput: controls.reset,
@@ -178,12 +176,14 @@ export async function createScene(canvas, context, requestFrame) {
       for (const map of Object.values(maps)) map.dispose();
       controls.dispose();
       facades?.material.map.dispose();
+      const materials = new Set(skin ? [skin] : []);
       scene.traverse(mesh => {
         if (!mesh.isMesh) return;
         if (mesh.isInstancedMesh) mesh.dispose();
         mesh.geometry.dispose();
-        mesh.material.dispose();
+        materials.add(mesh.material);
       });
+      for (const material of materials) material.dispose();
       sunlight.shadow.dispose();
       renderer.dispose();
     }

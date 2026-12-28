@@ -1,10 +1,12 @@
 """CAA2. Local u follows the ridge east, v points to the south aisle."""
 import math
 
+import numpy as np
+
 from shapely import Polygon
 from geometry import Mesh, rectangle
 from masonry import (Face, arch, block, finial, hoop, turned, WEST, EAST,
-                     WALL, ASHLAR, PLINTH, REVEAL, DEEP, EDGE, ROOF, CAP)
+                     WALL, ASHLAR, PLINTH, REVEAL, DEEP, EDGE, ROOF, CAP, OAK, NEUTRAL)
 from westwork import tower, porch, arcade
 from chapels import chapels, drum, lantern
 
@@ -13,6 +15,21 @@ C, S = math.cos(.208), math.sin(.208)
 
 def world(u, v):
     return 71.85+u*C+v*S, -28.25-u*S+v*C
+
+
+def unwrap(vertices):
+    """Orthonormal UV basis in metres per face, including each vault facet."""
+    faces = np.asarray(vertices).reshape(-1,3,3)
+    a,b,c = faces.transpose(1,0,2)
+    normal = np.cross(b-a,c-a)
+    normal /= np.maximum(np.linalg.norm(normal,axis=1,keepdims=True),1e-12)
+    # Along the courses and up the slope. A flat cap uses local X instead.
+    tangent = np.cross([0,1,0],normal)
+    lengths = np.linalg.norm(tangent,axis=1)
+    tangent[lengths<1e-7] = [1,0,0]
+    tangent /= np.linalg.norm(tangent,axis=1,keepdims=True)
+    basis = np.stack((tangent,np.cross(normal,tangent)),axis=2)
+    return (faces @ basis).reshape(-1,2).astype('<f4')
 
 
 def cathedral(model, bottom, ground):
@@ -30,7 +47,9 @@ def cathedral(model, bottom, ground):
     for u,y,v in m.vertices:
         x,z = world(u,v)
         model.vertices.append((x,y,z))
-    model.colors.extend(m.colors)
+    model.uv = unwrap(m.vertices)
+    model.masonry = np.asarray(m.colors,dtype='<f4')
+    model.colors.extend(NEUTRAL[kind] for kind in m.colors)
     # Include the porch projections omitted in the cadastral footprint.
     return [rectangle(*world(u,v),w,d,-.208) for u,v,w,d in
             [(4,0,12.6,26),(29.7,-14.24,10.55,4.86),(31.3,13.3,4.55,2.95),
@@ -121,7 +140,7 @@ def side_door(f, s, floor, width, top, depth, blank=False):
         f.bar(s,floor+.09,.07,2.6,-depth-.23,.06,PLINTH)
         f.bar(s,floor+2.67,width*.48,.12,-depth-.22,.08,REVEAL)
         for i in (-1,1):
-            f.bar(s+width*.117*i,floor+.28,width*.19,2.19,-depth-.26,.05,REVEAL)
+            f.bar(s+width*.117*i,floor+.28,width*.19,2.19,-depth-.26,.05,OAK)
         for i in (-1,0,1):
             f.rim(s+i*.45,floor+3.09,.24,.055,-depth-.23,REVEAL,10)
     f.bar(s,floor-.34,width+.24,.34,.39,depth+.53,PLINTH)

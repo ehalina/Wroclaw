@@ -4,7 +4,7 @@ import math
 from shapely import Polygon, box
 from geometry import radial, rectangle
 from masonry import (Face, arch, block, finial, hoop, turned, WEST, NORTH, SOUTH, EAST,
-                     WALL, ASHLAR, PLINTH, REVEAL, DEEP, EDGE, CAP)
+                     WALL, ASHLAR, PLINTH, REVEAL, DEEP, EDGE, CAP, OAK, BRASS, BLOCK, GOLD, RIB)
 
 
 def spire(m, x, z, peak):
@@ -19,8 +19,8 @@ def spire(m, x, z, peak):
     hoop(m,x,z,66.38,1.84,.12,DEEP,8)
     turned(m,x,z,[(66.43,2.14),(66.68,1.85),(67.4,1.68),(90.16,.095)],CAP,8,phase)
     turned(m,x,z,[(90.1,.09),(90.45,.56),(91,.74),(91.48,.57),(91.8,.08)],CAP)
-    block(m,x,z,.105,.105,91.74,peak,PLINTH)
-    block(m,x,z,.12,1.83,peak-.99,peak-.86,PLINTH)
+    block(m,x,z,.105,.105,91.74,peak,RIB)
+    block(m,x,z,.12,1.83,peak-.99,peak-.86,RIB)
 
 
 def arcade(face, span, low, count, d):
@@ -73,7 +73,7 @@ def tower(m, side, bottom):
             if low<0:
                 for i,(a,b) in enumerate(zip((bottom,6.75,14.1,21.26,28.25),(6.75,14.1,21.26,28.25,36))):
                     w,depth = 2.08-.11*i,2.54-.24*i
-                    f.bar(0,a,w,b-a,depth,depth+.2,ASHLAR if i==0 else WALL)
+                    f.bar(0,a,w,b-a,depth,depth+.2,BLOCK if i==0 else WALL)
                     f.bar(0,b-.13,w+.22,.21,depth+.15,depth+.39,EDGE)
                     if i:
                         frame = arch(0,a+.14,w-.28,b-.35)
@@ -99,15 +99,15 @@ def tower(m, side, bottom):
 def dial(f):
     y = 29.31
     f.fill(radial(0,y,1.53,32),.12,DEEP)
-    f.rim(0,y,1.59,.115,.22,count=32)
-    f.rim(0,y,1.17,.04,.18,count=32)
+    f.rim(0,y,1.59,.115,.22,GOLD,count=32)
+    f.rim(0,y,1.17,.04,.18,GOLD,count=32)
     for i in range(12):
         a = math.tau*i/12
-        f.fill(rectangle(1.32*math.cos(a),y+1.32*math.sin(a),.25,.075,a),.17,ASHLAR)
+        f.fill(rectangle(1.32*math.cos(a),y+1.32*math.sin(a),.25,.075,a),.17,BRASS)
     for length,a in ((.89,2.85),(1.28,1.28)):
         f.relief(list(rectangle(length*.44*math.cos(a),y+length*.44*math.sin(a),
-                                length,.087,a).exterior.coords)[:-1],.25,.085,EDGE)
-    f.fill(radial(0,y,.12),.27,EDGE)
+                                length,.087,a).exterior.coords)[:-1],.25,.085,GOLD)
+    f.fill(radial(0,y,.12),.27,GOLD)
 
 
 def west_window(m):
@@ -171,7 +171,7 @@ def porch(m, bottom, floor):
     block(m,-.05,0,4.48,9.45,floor_y-.06,floor_y,ASHLAR)
     f = Face(m,-1.92,0,WEST)
     outer = arch(0,floor_y,5.74,7.63,.65,9)
-    f.fill(box(-4.64,bottom,4.64,9.43).difference(Polygon(outer)),0,ASHLAR)
+    f.fill(box(-4.64,bottom,4.64,9.43).difference(Polygon(outer)),0,BLOCK)
     last,d = outer,0
     for w,h,back,color in [(5.43,7.42,.09,EDGE),(5.27,7.3,-.13,PLINTH),(5.1,7.2,-.12,EDGE),
                            (4.72,6.94,-.45,ASHLAR),(4.58,6.82,-.38,EDGE),(4.46,6.75,-.55,PLINTH),
@@ -183,19 +183,19 @@ def porch(m, bottom, floor):
         last,d = inner,back
     f.fill(Polygon(last),d,DEEP)
     for side in (-1,1):
-        f.bar(.72*side,floor_y,1.395,3.78,d+.08,.09,REVEAL)
+        f.bar(.72*side,floor_y,1.395,3.78,d+.08,.09,OAK)
         for i in range(3):
             f.bar(.72*side,floor_y+.19+1.17*i,1.09,1,d+.13,.06,DEEP)
-            f.bar(.72*side,floor_y+.29+1.17*i,.88,.8,d+.16,.04,REVEAL)
-        f.bar(.13*side,floor_y+1.2,.063,.41,d+.26,.12,ASHLAR)
+            f.bar(.72*side,floor_y+.29+1.17*i,.88,.8,d+.16,.04,OAK)
+        f.bar(.13*side,floor_y+1.2,.063,.41,d+.26,.12,BRASS)
         for off in (.46,2.46):
             for r,y,h in ((.19,floor_y,.35),(.122,floor_y+.35,3.38),(.21,floor_y+3.73,.27)):
                 hoop(m,off-1.92,2.19*side,y,r,h,EDGE,8)
     f.bar(0,floor_y+3.79,2.97,.18,d+.18,.24,PLINTH)
     for i in range(-2,3):
         s = i*.51
-        f.rim(s,4.45-abs(s)*.23,.274,.057,d+.13,PLINTH,12)
-    f.rim(0,5,.32,.052,d+.11,PLINTH)
+        f.rim(s,4.45-abs(s)*.23,.274,.057,d+.13,RIB,12)
+    f.rim(0,5,.32,.052,d+.11,RIB)
     block(m,-.06,0,3.72,9.38,9.39,9.6,EDGE)
     arcade(f,9.14,9.56,13,.03)
     for side in (-1,1):
