@@ -248,19 +248,19 @@ async function scenePixels(page) {
   }})).toString('base64');
 }
 
-test('WASD and right drag work together, release and blur stop input', async ({page}) => {
+test('WASD and left drag work together, release and blur stop input', async ({page}) => {
   await page.goto('/');
   await ready(page);
   const view = () => scenePixels(page);
   const first = await view();
   await page.mouse.move(110, 150);
-  await page.mouse.down();
-  await page.mouse.move(170, 140);
-  await page.mouse.up();
-  expect(await view() === first).toBe(true);
   await page.mouse.down({ button: 'right' });
-  await page.mouse.move(230, 120, {steps: 3});
+  await page.mouse.move(170, 140);
   await page.mouse.up({ button: 'right' });
+  expect(await view() === first).toBe(true);
+  await page.mouse.down();
+  await page.mouse.move(230, 120, {steps: 3});
+  await page.mouse.up();
   await expect.poll(async () => await view() !== first).toBe(true);
   const turned = await view();
   await page.mouse.move(110, 180);
@@ -270,9 +270,9 @@ test('WASD and right drag work together, release and blur stop input', async ({p
   expect(suppressed).toBe(true);
 
   await page.keyboard.down('KeyW');
-  await page.mouse.down({ button: 'right' });
+  await page.mouse.down();
   await page.mouse.move(50, 200, {steps: 4});
-  await page.mouse.up({ button: 'right' });
+  await page.mouse.up();
   await expect.poll(async () => await view() !== first).toBe(true);
   await page.keyboard.up('KeyW');
   for (const key of ['KeyA', 'KeyS', 'KeyD']) {
