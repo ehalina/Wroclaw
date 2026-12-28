@@ -140,7 +140,7 @@ dd { text-align: right; font: 12px ui-monospace, Menlo, monospace; }
 #stick.running { border: 3px double #ffe3a2; background: #75452280; }
 #stick.running div { background: #ffde93; }
 #controls kbd { font-family: inherit; letter-spacing: .4px; }
-#open-map, #close-map {
+#facades, #open-map, #close-map {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -151,12 +151,48 @@ dd { text-align: right; font: 12px ui-monospace, Menlo, monospace; }
   pointer-events: auto;
   font-weight: 600;
 }
-#open-map {
+#facades, #open-map {
   background: #fffdf5f0;
   box-shadow: 0 3px 16px #2c343719;
-  margin-left: auto;
   margin-right: 10px;
   padding: 0 16px;
+}
+#facades { margin-left: auto; }
+#facades span {
+  width: 28px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #899393;
+}
+#facades span::before {
+  content: ''; display: block; width: 12px; height: 12px;
+  background: #fffdf5; border-radius: 50%;
+}
+#facades[aria-pressed=true] { color: #fffdf5; background: #21383f; }
+#facades[aria-pressed=true] span { background: #eabe7e; }
+#facades[aria-pressed=true] span::before { transform: translateX(10px); background: #21383f; }
+#facades:disabled { opacity: .6; cursor: default; }
+#facade-info {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  text-align: center;
+  width: max-content;
+  max-width: 90%;
+  padding: 13px 20px;
+  color: #fffaf0;
+  background: #21383ff5;
+  border-radius: 18px;
+}
+#facade-info small { display: block; margin-top: 4px; color: #ffe0ad; }
+#controls:has(+ #facade-info:not([hidden])), #facade-info:has(~ dialog[open]) { display: none; }
+#facade-lines { stroke: #006d68; }
+#facade-legend { margin-top: 8px; font-size: 14px; }
+#facade-legend::before {
+  display: inline-block; content: ''; width: 17px; height: 4px;
+  border-radius: 4px; background: #006d68; margin: 0 8px 3px 0;
 }
 #close-map { background: #e7e2d5; }
 #island-map {
@@ -207,14 +243,19 @@ dd { text-align: right; font: 12px ui-monospace, Menlo, monospace; }
   .map-bar { position: sticky; top: 0; background: #fffbf1; z-index: 1; }
   #plan { display: block; height: auto; }
 }
-@media (max-width: 480px) {
+@media (max-width: 660px) {
   #open-map span { display: none; }
   #open-map { padding: 0; margin-right: 7px; }
+  #facades { padding: 0 12px; font-size: 14px; margin-right: 7px; }
   #controls { font-size: 12px; }
 }
-@media (max-width: 425px) { #build { display: none; } }
-@media (max-width: 360px) {
-  .signature img { display: none; }
-  .signature { padding: 0 10px; }
+@media (max-width: 550px) { #build { display: none; } }
+@media (max-width: 485px) {
+  h1 { display: none; }
+  .signature { justify-content: center; padding: 0; width: 44px; }
   #sound { margin-right: 7px; }
+}
+@media (max-width: 355px) {
+  .signature { display: none; }
+  #facades { margin-left: 0; margin-right: auto; }
 }

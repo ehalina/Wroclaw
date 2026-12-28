@@ -19,6 +19,9 @@
         <h1>Тумский остров</h1>
         <span id="build">4.2.4</span>
       </div>
+      <button id="facades" type="button" aria-pressed="false" aria-keyshortcuts="F" disabled>
+        Фасады<span aria-hidden="true"></span>
+      </button>
       <button id="open-map" type="button" aria-label="Карта острова" aria-keyshortcuts="M" aria-controls="island-map" disabled>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21zM9 3v15.5M15 5.5V21"/>
@@ -40,7 +43,8 @@
     </header>
     <audio id="ambient" src="./ambient.mp3" preload="none" loop></audio>
     <p id="sound-error" role="status" hidden>Не удалось включить звук</p>
-    <p id="controls"><kbd>WASD</kbd> ходьба <span>·</span> <kbd>Shift</kbd> бег <span>·</span> Зажмите правую кнопку для обзора <span>·</span> <kbd>M</kbd> карта</p>
+    <p id="controls"><kbd>WASD</kbd> ходьба <span>·</span> <kbd>Shift</kbd> бег <span>·</span> Зажмите правую кнопку для обзора <span>·</span> <kbd>M</kbd> карта <span>·</span> <kbd>F</kbd> фасады</p>
+    <p id="facade-info" hidden aria-live="polite"><strong></strong><small></small></p>
     <div id="stick" hidden aria-hidden="true"><div></div></div>
     <section id="stats" hidden>
       <div class="stats-heading">
@@ -90,10 +94,12 @@
         <svg id="plan" viewBox="-291 -411 775 662" role="img" aria-label="План улиц, граница прогулки и направление взгляда"></svg>
         <div class="places">
           <p class="legend">Вы здесь</p>
+          <p id="facade-legend" hidden>Фасады из Storywalk</p>
           <h3>Перейти к месту</h3>
           <div id="viewpoints"></div>
           <details id="credits">
             <summary>Источники карты и модели</summary>
+            <p>Временные фасады из старой прогулки Storywalk. Чтобы узнать название и файл, нажмите на изображение здания в 3D. Часть привязок примерная.</p>
             <p>Główny Urząd Geodezji i Kartografii (GUGiK), Wrocław 0264. Данные получены 28.12.2026.</p>
             <p><a href="https://www.geoportal.gov.pl/pl/dane/inne-dane/modele-3d-budynkow/" target="_blank" rel="noopener noreferrer">Modele 3D budynków LoD1, 2024</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Использована часть высот. Крыши и силуэты смоделированы приближённо.</p>
             <p><a href="https://www.geoportal.gov.pl/pl/dane/baza-danych-obiektow-topograficznych-bdot10k/" target="_blank" rel="noopener noreferrer">BDOT10k</a> · вырезаны и упрощены контуры зданий, воды, дорог, дорожек, зелени и мостов. Координаты переведены в локальные метры.</p>

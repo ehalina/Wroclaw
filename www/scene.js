@@ -3,6 +3,7 @@ import * as THREE from './vendor/three/three.module.js';
 import { loadIsland, views } from './island.js';
 import { createWalls } from './walk.js';
 import { createControls } from './controls.js';
+import { loadFacades, inspectFacade } from './facades.js';
 
 function morningSky(sun) {
   const sky = new THREE.SphereGeometry(1200, 72, 48);
@@ -27,7 +28,7 @@ function morningSky(sun) {
 }
 
 export async function createScene(canvas, context, requestFrame) {
-  const { model, map } = await loadIsland();
+  const [{ model, map }, facades] = await Promise.all([loadIsland(),loadFacades()]);
   const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, 1, .12, 1500);
@@ -51,6 +52,7 @@ export async function createScene(canvas, context, requestFrame) {
   bounce.position.set(-5, 3, -2);
   scene.fog = new THREE.Fog(0xffe8c6, 28, 430);
   scene.add(sky, model, sunlight, bounce, new THREE.HemisphereLight(0xd3e4ff, 0xffe0c3, 1.76));
+  if (facades) scene.add(facades);
   const controls = createControls(canvas, camera, createWalls(map.barriers), requestFrame);
   function visit(view) {
     controls.reset();
@@ -73,7 +75,8 @@ export async function createScene(canvas, context, requestFrame) {
   }
 
   return {
-    resize, visit, map, camera,
+    resize, visit, map, camera, facades,
+    inspect(point) { return inspectFacade(facades, model, camera, point); },
     resetInput: controls.reset,
     restore() { renderer.shadowMap.needsUpdate = true; },
     resources() {
@@ -98,6 +101,7 @@ export async function createScene(canvas, context, requestFrame) {
     },
     dispose() {
       controls.dispose();
+      facades?.material.map.dispose();
       scene.traverse(mesh => {
         if (!mesh.isMesh) return;
         mesh.geometry.dispose();

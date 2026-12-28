@@ -8,6 +8,10 @@ const stats = document.getElementById('stats');
 const retry = document.getElementById('retry');
 const mapButton = document.getElementById('open-map');
 const mapDialog = document.getElementById('island-map');
+const facadeButton = document.getElementById('facades');
+const facadeInfo = document.getElementById('facade-info');
+let facadeTimer;
+let tap;
 const copyStats = document.getElementById('copy-stats');
 const copyResult = document.getElementById('copy-result');
 const copyText = document.getElementById('copy-text');
@@ -50,13 +54,53 @@ function syncSound() {
 
 sound.onclick = () => setSound(sound.getAttribute('aria-pressed') !== 'true');
 
+function updateFacades() {
+  const active = Boolean(scene.facades?.visible);
+  facadeButton.disabled = !scene.facades;
+  facadeButton.setAttribute('aria-pressed',String(active));
+  facadeButton.title = !scene.facades ? 'Изображения фасадов недоступны' :
+    active ? 'Скрыть фасады (F)' : 'Показать фасады (F)';
+  facadeInfo.hidden = true;
+}
+
+facadeButton.onclick = () => {
+  scene.facades.visible = !scene.facades.visible;
+  updateFacades();
+  requestFrame();
+};
+
+// A short tap can inspect a print on either half of the touch controls.
+canvas.addEventListener('pointerdown', event => {
+  facadeInfo.hidden = true;
+  tap = event.isPrimary && event.button === 0 && scene?.facades?.visible ? event : null;
+});
+canvas.addEventListener('pointermove', event => {
+  if (tap && Math.hypot(event.clientX-tap.clientX,event.clientY-tap.clientY)>6) tap = null;
+});
+canvas.addEventListener('pointercancel', () => { tap = null; });
+canvas.addEventListener('pointerup', event => {
+  if (tap?.pointerId !== event.pointerId) return;
+  tap = null;
+  const panel = scene.inspect({
+    x: 2*event.clientX/canvas.clientWidth - 1,
+    y: 1 - 2*event.clientY/canvas.clientHeight
+  });
+  if (!panel) return;
+  facadeInfo.querySelector('strong').textContent = panel.title;
+  facadeInfo.querySelector('small').textContent = panel.file + (panel.approximate ? ' · примерная привязка' : '');
+  facadeInfo.hidden = false;
+  clearTimeout(facadeTimer);
+  facadeTimer = setTimeout(() => { facadeInfo.hidden = true; }, 5000);
+});
+
 function message(text) {
   status.querySelector('p').textContent = text;
   status.hidden = false;
   retry.hidden = false;
   stats.hidden = toggle.hidden = true;
   mapDialog.close();
-  mapButton.disabled = sound.disabled = true;
+  mapButton.disabled = sound.disabled = facadeButton.disabled = true;
+  facadeInfo.hidden = true;
   setSound(false);
   toggle.setAttribute('aria-expanded', 'false');
   canvas.dataset.state = 'error';
@@ -101,6 +145,7 @@ function draw(now) {
       toggle.hidden = false;
       toggle.disabled = false;
       mapButton.disabled = sound.disabled = false;
+      updateFacades();
       canvas.dataset.state = 'ready';
     }
     if (!stats.hidden) {
@@ -203,6 +248,8 @@ toggle.onclick = () => {
 };
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !mapDialog.open && !stats.hidden) toggle.click();
+  if (event.code === 'KeyF' && !event.repeat && !event.metaKey && !event.ctrlKey && !event.altKey &&
+      !mapDialog.open && !event.target.matches?.('input, textarea, select')) facadeButton.click();
 });
 document.addEventListener('visibilitychange', () => { syncSound(); refresh(); });
 window.addEventListener('pagehide', event => {
@@ -230,7 +277,10 @@ async function start() {
     const [{ createScene }, { setupMap }] = await Promise.all([import('./scene.js'), import('./map.js')]);
     scene = await createScene(canvas, context, requestFrame);
     setupMap(scene);
-    mapDialog.addEventListener('close', refresh);
+    mapDialog.addEventListener('close', () => {
+      facadeInfo.hidden = true;
+      refresh();
+    });
     canvas.addEventListener('webglcontextrestored', () => {
       lost = false;
       scene.restore();
