@@ -2,7 +2,7 @@
 
 **Project:** Wroclaw - Interactive Tumski Island Tour
 **Version:** 0.1.0
-**Last Updated:** 2026-09-22
+**Last Updated:** 2026-12-28
 
 > **📋 Authoritative Source:** This is the SINGLE SOURCE OF TRUTH for:
 > - ✅ **Detailed implementation plan** with checklists
@@ -25,13 +25,18 @@
 
 ---
 
-## 📊 Project Status Overview
+## Тумский остров 3D
 
-**Current Phase:** Development - Content & Localization
-**Active Sprint:** Phase 2
-**Completion:** 75% of MVP features
+Ветка `feature/tumski-3d`. Подготовка завершена. Реализация 3D и выбор движка впереди.
 
-**Active release track:** iOS internal TestFlight device validation (see `docs/release/ios-android-release-plan.md`); Android package alignment and release tooling are complete, while Play signing and store preparation follow iOS testing.
+- [x] Сохранить исходное состояние `refactoring` (`0911ec5`) под локальным тегом `archive/storywalk-2d-2026-12-28`.
+- [x] Провести [ревью Storywalk](docs/tumski-3d/README.md) и проверить [каталог 51 вида](docs/tumski-3d/scenes.json) с переходами, иллюстрациями и ключами переводов.
+- [ ] Определить формат прогулки и камеры. Предложение для пилота — короткий проход по Тумскому мосту с историей моста и заданием № 2.
+- [ ] Оценить управление на телефоне и компьютере, читаемость рассказа, плавность и загрузку без сети. По результату решить, как строить остальной остров.
+
+## Storywalk 2D · состояние до перехода на 3D
+
+Дальше сохранён план старого проекта. Его проценты и сроки относятся только к 2D. Если работа над мобильным выпуском возобновится, сначала устранить замечания `make security` от 28.12.2026 и повторить проверки. Открытые вопросы TestFlight, App Privacy и Android перечислены в разделе Mobile Release.
 
 ### Quick Stats
 - ✅ **Completed:** 8 core features

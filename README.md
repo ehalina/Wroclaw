@@ -1,7 +1,10 @@
 # Wroclaw Storywalk
 
 **Version:** 0.1.0
-**Last Updated:** 2026-09-22
+**Last Updated:** 2026-12-28
+
+> **Тумский остров 3D** · [Ревью и материалы](docs/tumski-3d/README.md) · [Каталог сцен](docs/tumski-3d/scenes.json) · [План](BACKLOG.md)
+> Ветка `feature/tumski-3d` подготовлена для новой версии. Пока `make dev` запускает исходную 2D-прогулку.
 
 Static interactive tour of historic Wroclaw, currently centered on Tumski Island. The project runs as a vanilla JavaScript web app and is wrapped for Android/iOS with Capacitor.
 
@@ -50,7 +53,7 @@ Static interactive tour of historic Wroclaw, currently centered on Tumski Island
 - ✅ **Localization** - JSON translations for 7 languages
 - ✅ **Audio system** - location-aware background audio and effects
 - ✅ **Safety checks** - ESLint, JS syntax checks, static inventory, translation consistency, and Playwright smoke
-- ✅ **Package budget** - Capacitor web source guarded below 120 MB; current baseline is `323 files, 84.5 MB in www/`
+- ✅ **Package budget** - Capacitor web source guarded below 120 MB; current baseline is `324 files, 84.5 MB in www/`
 - ✅ **Capacitor wrapper** - Android and iOS native projects generated from static web assets
 
 **Legend:**
@@ -87,7 +90,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for detailed technical stack.
 
 `make android-debug` and `make android-release` use `CAPACITOR_JAVA_HOME` and default to Homebrew OpenJDK 21 on Apple Silicon. Override it if your JDK 21 is installed elsewhere.
 
-Both native platforms use ID `com.event.horizon.wroclaw` and display name **Wroclaw Storywalk**. iOS `1.0 (1)` is in internal TestFlight, with invited testers awaiting device validation. The iOS build script now regenerates the icon, increments the build number, archives, and uploads to TestFlight; use `IOS_BUILD_NUMBER=2 ./build-ios.sh` to upload the already-built new-icon archive. Android debug builds with the same ID; an upload key and Play-ready AAB are still pending.
+Both native platforms use ID `com.event.horizon.wroclaw` and display name **Wroclaw Storywalk**. The [September 2026 release record](docs/release/app-store-connect-status.md) lists iOS `1.0 (2)` in internal TestFlight. Device validation, privacy review and Android signing were still pending. See the [dependency audit findings](docs/tumski-3d/README.md) before resuming native releases.
 
 `make dev` defaults to port `5173`; use `make dev PORT=5176` if that port is already busy.
 

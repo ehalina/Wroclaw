@@ -1,6 +1,6 @@
 # PROJECT SNAPSHOT — Текущее состояние проекта
 
-*Последнее обновление: 2026-09-22*
+*Последнее обновление: 2026-12-28*
 
 > 📋 **Процесс обновления этого файла:** см. [`PROCESS.md`](./PROCESS.md)
 >
@@ -8,17 +8,13 @@
 
 ---
 
-## 📊 Статус разработки
+## Тумский остров 3D · исходное состояние
 
-**Phase 1: MVP Core Features** [статус: ✅]
-**Phase 2: Content & Localization** [статус: 🔄]
-**Phase 3: Optimization & Polish** [статус: ⏳]
+Ветка `feature/tumski-3d` создана от `refactoring` (`0911ec5`, локальный тег `archive/storywalk-2d-2026-12-28`). Код 2D и ресурсы сохранены. [Ревью](docs/tumski-3d/README.md) и [каталог](docs/tumski-3d/scenes.json) описывают 49 видов Вроцлава и две сцены в Минске. 3D-прототип пока не реализован.
 
-**Общий прогресс:** 99% (67 завершённых задач текущего плана)
+28.12.2026 прошли `make build` и `make smoke` (74 теста). `make audit` завершился ошибкой на проверке зависимостей. Последнее зафиксированное [состояние мобильной версии](docs/release/app-store-connect-status.md) от 22.09.2026 включает iOS `1.0 (2)` в Internal Testing.
 
-**Текущая фаза:** Phase 2 - Content & Localization
-
-**Native release preparation (2026-09-22):** App name `Wroclaw Storywalk` and ID `com.event.horizon.wroclaw` are aligned in Capacitor, Xcode, and Android. iOS `1.0 (1)` is in internal TestFlight with two invited testers. New Wroclaw icon art, icon generation, build/signing scripts and EN/RU/PL screenshot capture are in place; `make audit`, Android debug and all 27 screenshot captures pass. App Store Connect now has Travel/Education categories and EN/RU/PL listing/TestFlight text; privacy, rating, contacts and screenshot review remain. A new local iOS `1.0 (2)` archive contains the icon and has a valid Apple Development signature. `build-ios.sh` now handles icon generation, build-number incrementing, archive logging, export, and TestFlight upload; `IOS_BUILD_NUMBER=2 ./build-ios.sh` uploads the existing `1.0 (2)` archive after the local App Store Connect issuer ID is present under `___keys/ios/`. Later: Android upload-key creation and Play internal test.
+Ниже — исторические сведения о Storywalk 2D. Текущий план ведётся в [BACKLOG.md](BACKLOG.md).
 
 ---
 
@@ -220,7 +216,7 @@ make audit
 
 ### Текущий Capacitor package baseline:
 - Initial Stage 6 build: `350 files, 138.2 MB -> www/`
-- Current `www/` validation: `323 files, 84.5 MB in www/`
+- Current `www/` validation: `324 files, 84.5 MB in www/`
 - Package budget guard: `120 MB`
 - Runtime asset optimization policy: `docs/refactoring/stage-06-runtime-asset-optimization-policy.md`
 
