@@ -93,6 +93,7 @@ test('first frame, local resources, rotation and diagnostics', async ({page}) =>
   else expect(stats.gpuMs).toBeNull();
   if (!stats.gpuTimerSupported) await expect(panel.locator('#gpu')).toHaveText('н/д');
   expect(stats.speedMps).toBe(0);
+  expect(stats.groundElevationM).toBeCloseTo(120.74,1);
   await view.click();
   const { position, direction } = await page.evaluate(() => window.copied);
   expect(position).toEqual({ x: stats.position.x, y: stats.position.z });
@@ -273,8 +274,11 @@ test('Shift runs, releasing it walks, map pauses and relocates to the river', as
   await ready(page);
   await page.locator('#toggle').click();
   const speed = () => page.locator('#speed').innerText().then(parseFloat);
+  const ground = page.locator('#elevation');
+  await expect(ground).toHaveText('120.74 м');
   await page.keyboard.down('KeyW');
   await expect.poll(speed).toBeGreaterThan(1);
+  await expect(ground).not.toHaveText('120.74 м');
   await page.keyboard.down('ShiftLeft');
   await expect.poll(speed).toBeGreaterThan(12);
   await page.keyboard.up('ShiftLeft');
@@ -294,6 +298,7 @@ test('Shift runs, releasing it walks, map pauses and relocates to the river', as
   await map.getByRole('button',{name:/Берег Одры/}).click();
   await expect(map).toBeHidden();
   await expect(page.locator('#position')).toHaveText('155.0, 113.0');
+  await expect(ground).toHaveText('119.34 м');
   await page.locator('#open-map').click();
   await expect(marker).not.toHaveAttribute('transform',pose);
   await page.locator('#close-map').click();

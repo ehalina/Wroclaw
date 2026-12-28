@@ -3,7 +3,10 @@ import * as THREE from './vendor/three/three.module.js';
 import { loadIsland, views } from './island.js';
 import { createWalls } from './walk.js';
 import { createControls } from './controls.js';
-import { loadFacades, inspectFacade } from './facades.js';
+import { loadAtlas, createFacades, inspectFacade } from './facades.js';
+import { groundHeight } from './terrain.js';
+
+const eyeHeight = 1.65;
 
 function morningSky(sun) {
   const sky = new THREE.SphereGeometry(1200, 72, 48);
@@ -28,7 +31,8 @@ function morningSky(sun) {
 }
 
 export async function createScene(canvas, context, requestFrame) {
-  const [{ model, map }, facades] = await Promise.all([loadIsland(),loadFacades()]);
+  const [{ model, map }, atlas] = await Promise.all([loadIsland(),loadAtlas()]);
+  const facades = atlas && createFacades(atlas,map);
   const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(70, 1, .12, 1500);
@@ -54,9 +58,12 @@ export async function createScene(canvas, context, requestFrame) {
   scene.add(sky, model, sunlight, bounce, new THREE.HemisphereLight(0xd3e4ff, 0xffe0c3, 1.76));
   if (facades) scene.add(facades);
   const controls = createControls(canvas, camera, createWalls(map.barriers), requestFrame);
+  function stand(x,z) {
+    camera.position.set(x, groundHeight(map.terrain,x,z)+eyeHeight, z);
+  }
   function visit(view) {
     controls.reset();
-    camera.position.set(view.x, 1.65, view.z);
+    stand(view.x, view.z);
     const yaw = Math.atan2(view.x-view.target[0],view.z-view.target[1]);
     camera.rotation.set(view.pitch,yaw,0,'YXZ');
     requestFrame();
@@ -76,6 +83,7 @@ export async function createScene(canvas, context, requestFrame) {
 
   return {
     resize, visit, map, camera, facades,
+    get elevation() { return map.terrain.datum + camera.position.y - eyeHeight; },
     inspect(point) { return inspectFacade(facades, model, camera, point); },
     resetInput: controls.reset,
     restore() { renderer.shadowMap.needsUpdate = true; },
@@ -95,6 +103,7 @@ export async function createScene(canvas, context, requestFrame) {
     },
     render() {
       if (controls.advance()) requestFrame();
+      stand(camera.position.x,camera.position.z);
       sky.position.copy(camera.position);
       renderer.render(scene, camera);
       return renderer.info.render;

@@ -160,6 +160,7 @@ function draw(now) {
         const {x,z} = scene.camera.position;
         const speed = frames ? 1000*Math.hypot(x-sampleX,z-sampleZ)/(now-lastSample) : 0;
         document.getElementById('position').textContent = x.toFixed(1) + ', ' + z.toFixed(1);
+        document.getElementById('elevation').textContent = scene.elevation.toFixed(2) + ' м';
         document.getElementById('speed').textContent = speed.toFixed(1) + ' м/с';
         snapshot = {
           firstFrameMs: first,
@@ -170,6 +171,7 @@ function draw(now) {
           ...scene.resources(),
           calls, triangles,
           position: { x, z },
+          groundElevationM: scene.elevation,
           speedMps: speed
         };
         showDiagnostics(snapshot);

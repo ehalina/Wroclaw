@@ -1,4 +1,4 @@
-"""Rebuild the offline map and GLB from the two fixed GUGiK releases."""
+"""Rebuild the offline map and GLB from the pinned GUGiK releases."""
 from pathlib import Path
 import hashlib
 import json
@@ -10,10 +10,12 @@ import struct
 import sys
 import zipfile
 
+import numpy as np
 import shapely as geo
 from shapely import affinity, box, Point, LineString, Polygon
 from geometry import Mesh, export, polygons, rings, coords, rectangle, radial
 from landmarks import cathedral, holy_cross, bridge, STONE, SLATE, ROOF
+from terrain import Terrain
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'artifacts/tumski-3d/4.2.4/raw'
@@ -69,23 +71,23 @@ def outlines(shape, tolerance):
     return [[coords(ring) for ring in rings(p)] for p in polygons(shape.simplify(tolerance))]
 
 
-def volume(mesh, p, h, wall, roof, nearby):
+def volume(mesh, p, h, wall, roof, nearby, bottom, floor):
     rect = p.minimum_rotated_rectangle.exterior.coords
     span = min(math.dist(rect[i],rect[i+1]) for i in (0,1))
     rise = min(5.5,span*.29,h*.31)
     if span < 3 or h < 4:
-        mesh.prism(p,0,h,wall,roof)
+        mesh.prism(p,bottom,h,wall,roof)
     else:
-        mesh.ridge(p,h-.4*rise,rise,wall,roof)
+        mesh.ridge(p,h-.4*rise,rise,wall,roof,bottom)
     if nearby:
         lip = p.buffer(.12,join_style='mitre',mitre_limit=1.6).simplify(.22)
-        mesh.prism(lip,-.06,.53,0xC0AD99,0xE2D2BB)
+        mesh.prism(lip,bottom,.53,0xC0AD99,0xE2D2BB)
         mesh.prism(lip,h-.4*rise-.32,h-.4*rise,0xF9EED6)
         if h >= 6:
-            openings(mesh,p,h-.4*rise)
+            openings(mesh,p,h-.4*rise,floor)
 
 
-def openings(mesh,p,h):
+def openings(mesh,p,h,floor):
     # Simple modelling marks for scale. No textures or site-specific facade details.
     floors = min(5,max(1,round(h/3.65)))
     step = h/floors
@@ -97,25 +99,30 @@ def openings(mesh,p,h):
         count = int(length/3.45)
         def corner(u,v,d):
             return (a[0]+x*u+z*d,v,a[1]+z*u-x*d)
-        def panel(u,v,w,t,offset,color):
-            mesh.quad(corner(u-w,v,offset),corner(u-w,v+t,offset),
-                      corner(u+w,v+t,offset),corner(u+w,v,offset),color)
+        def threshold(u):
+            px,_,pz = corner(u,0,.16)
+            return floor(px,pz)
+        def panel(u,v,w,t,offset,color,door=False):
+            left = threshold(u-w)-.1 if door else v
+            right = threshold(u+w)-.1 if door else v
+            mesh.quad(corner(u-w,left,offset),corner(u-w,v+t,offset),
+                      corner(u+w,v+t,offset),corner(u+w,right,offset),color)
         for i in range(count):
             u = (i+.5)*length/count
-            for floor in range(floors):
-                door = floor==0 and count>=4 and i==count//2
-                v = floor*step+(.0 if door else step*.3)
+            for level in range(floors):
+                door = level==0 and count>=4 and i==count//2
+                v = threshold(u) if door else (level+.3)*step
                 w = 1.03 if door else .59
                 t = step*(.79 if door else .47)
-                panel(u,v,w,t,.16 if door else .046,0x786656 if door else 0xA69B90)
-                panel(u,v-.12,w+.21,.13,.057,0xFAECDC)
+                panel(u,v,w,t,.16 if door else .046,0x786656 if door else 0xA69B90,door)
                 if door:
-                    panel(u,t,1.35,.2,.17,0xFFF0D5)
+                    panel(u,v+t,1.35,.2,.17,0xFFF0D5)
                 else:
+                    panel(u,v-.12,w+.21,.13,.057,0xFAECDC)
                     panel(u,v,.035,t,.054,0xE2D4BB)
 
 
-def houses(source, levels, island):
+def houses(source, levels, island, terrain):
     district, distant, church = Mesh(), Mesh(), Mesh()
     blocks, fences, other = [],[],[]
     rng = random.Random(26)
@@ -130,29 +137,39 @@ def houses(source, levels, island):
         for p in polygons(shape.simplify(.18 if near else .8)):
             if p.area<5:
                 continue
+            # Keep roofs level. Embed the walls below the lowest part of the
+            # perimeter, and place the doors at their own street elevations.
+            key = ident[9:13] if ident.startswith('2881C5D6-') else None
+            edge = geo.get_coordinates(p.boundary.segmentize(1))
+            samples = terrain.height(*edge.T)
+            base = round(float(terrain.height(70,-28) if key=='CAA2' else np.median(samples)),2)
+            bottom = samples.min() - base - .55
+            model = Mesh()
             if near:
-                blocks.append([ident, h, [coords(ring) for ring in rings(p)]])
+                blocks.append([ident, h, [coords(ring) for ring in rings(p)], base])
                 fences.append(p)
             else:
                 other.extend(outlines(p,1.3))
-            key = ident[9:13] if ident.startswith('2881C5D6-') else None
             if key=='CAA2':
-                cathedral(church,p)
+                cathedral(model,p,bottom)
                 # The western portal projects beyond the surveyed base.
                 fences.append(rectangle(75,-29.1,10.5,26,-.20))
             elif key=='C9F4':
-                holy_cross(district,p)
+                holy_cross(model,p,bottom)
                 fences.extend([rectangle(-56,-127,58,14,.12),rectangle(-59,-127,14,36,.12)])
             else:
                 wall = rng.choice([0xF1E6CF,0xECD8BE,0xEDDECE,0xDFD6C9,0xE8D5BD,0xF5E9D7])
                 roof = rng.choice([0xC28C76,0xB98975,0xA88F81,0xC19980,0x928782])
-                volume(district if near else distant,p,h,wall,roof,near)
+                volume(model,p,h,wall,roof,near,bottom,lambda x,z: terrain.height(x,z)-base)
                 if key=='CB4F':
-                    district.ridge(rectangle(132,-80.6,12.2,12,.068),10,6,STONE,ROOF)
-                    district.taper(132,-80,15,20,1.05,.02,SLATE)
+                    model.ridge(rectangle(132,-80.6,12.2,12,.068),10,6,STONE,ROOF,bottom)
+                    model.taper(132,-80,15,20,1.05,.02,SLATE)
                 if key=='D5E3':
-                    distant.ridge(rectangle(-257,-96,63,20,.55),26,14,STONE,ROOF)
-                    distant.prism(rectangle(-279,-114,10,10,.55),0,44,STONE,SLATE)
+                    model.ridge(rectangle(-257,-96,63,20,.55),26,14,STONE,ROOF,bottom)
+                    model.prism(rectangle(-279,-114,10,10,.55),bottom,44,STONE,SLATE)
+            target = church if key=='CAA2' else district if near else distant
+            target.vertices.extend((x,base+y,z) for x,y,z in model.vertices)
+            target.colors.extend(model.colors)
     print(len(blocks),'district buildings,',len(other),'background,',missing,'fallback heights')
     return dict(Cathedral=church,District=district,Beyond=distant),blocks,other,geo.union_all(fences)
 
@@ -176,23 +193,16 @@ def avenues(source):
     return streets, foot, lines, lamps
 
 
-def ground(source, land, streets, foot):
-    m = Mesh()
+def ground(source, land, streets, foot, terrain):
     green = [geo.union_all([p for p,d in features(source,name)]).intersection(land)
              for name in ['PTTR_A','PTLZ_A']]
     park = geo.union_all(green).simplify(.26)
-    # Adjacent surfaces share a level. No z-fighting when viewed along a road.
-    remaining = land
-    for shape, color in [(streets,0xBEAEA1),(streets.buffer(.18,quad_segs=2),0xE8D9C1),
-                         (foot,0xDBCCAF),(park,0xB9BF89)]:
-        m.surface(remaining.intersection(shape),0,color)
-        remaining = remaining.difference(shape)
-    m.surface(remaining,0,0xDFD1BC)
-    m.sides(land,-2.05,0,0xA38A77)
+    m = terrain.ground(land, [(streets,0xBEAEA1),(streets.buffer(.18,quad_segs=2),0xE8D9C1),
+                              (foot,0xDBCCAF),(park,0xB9BF89)])
     return m,park,green[1]
 
 
-def accents(island, houses, streets, foot, park, woods, lamps):
+def accents(island, houses, streets, foot, park, woods, lamps, terrain):
     m = Mesh()
     free = island.buffer(-1).difference(houses.buffer(1))
     iron = 0x4D5451
@@ -200,11 +210,12 @@ def accents(island, houses, streets, foot, park, woods, lamps):
         if not free.contains(p):
             continue
         x,z = p.x,p.y
-        m.prism(radial(x,z,.17,6),0,.41,iron)
-        m.taper(x,z,.41,3.43,.094,.052,iron,6)
-        m.taper(x,z,3.43,3.57,.08,.28,iron,4)
-        m.taper(x,z,3.57,4.11,.22,.33,0xF9DF9F,4)
-        m.taper(x,z,4.11,4.4,.4,.01,iron,4)
+        y = terrain.height(x,z)
+        m.prism(radial(x,z,.17,6),y-.12,y+.41,iron)
+        m.taper(x,z,y+.41,y+3.43,.094,.052,iron,6)
+        m.taper(x,z,y+3.43,y+3.57,.08,.28,iron,4)
+        m.taper(x,z,y+3.57,y+4.11,.22,.33,0xF9DF9F,4)
+        m.taper(x,z,y+4.11,y+4.4,.4,.01,iron,4)
     # The planting is illustrative. Keep paths and the cathedral sightline open.
     sites = free.intersection(park).difference(streets.buffer(3)).difference(foot.buffer(1.7))
     sites = sites.difference(box(45,-77,195,17))
@@ -221,10 +232,11 @@ def accents(island, houses, streets, foot, park, woods, lamps):
             h = rng.uniform(5.7,12)
             r = rng.uniform(1.45,3.8)
             tone = rng.choice([0x99A274,0xB9B480,0xA5AD79,0x859981,0xA0AA87])
-            m.taper(x,z,0,h*.54,.17,.1,0x7F6B58,5)
-            m.taper(x,z,h*.32,h*.57,.1,r,tone,6)
-            m.taper(x,z,h*.57,h*.87,r,r*.75,tone,6)
-            m.taper(x,z,h*.87,h,r*.75,.002,tone,6)
+            y = terrain.height(x,z)
+            m.taper(x,z,y-.12,y+h*.54,.17,.1,0x7F6B58,5)
+            m.taper(x,z,y+h*.32,y+h*.57,.1,r,tone,6)
+            m.taper(x,z,y+h*.57,y+h*.87,r,r*.75,tone,6)
+            m.taper(x,z,y+h*.87,y+h,r*.75,.002,tone,6)
     far_park = park.difference(island)
     for i in range(-440,445,13):
         x,z = i+2, i*.38+230
@@ -233,9 +245,10 @@ def accents(island, houses, streets, foot, park, woods, lamps):
             continue
         tree = strip.interpolate(.48,normalized=True)
         h = rng.uniform(8,15)
-        m.taper(tree.x,tree.y,0,h*.6,.24,.14,0x645344,5)
-        m.taper(tree.x,tree.y,h*.26,h*.67,.22,4.2,0x85956F,6)
-        m.taper(tree.x,tree.y,h*.67,h,4.2,.01,0x95A879,6)
+        y = terrain.height(tree.x,tree.y)
+        m.taper(tree.x,tree.y,y-.16,y+h*.6,.24,.14,0x645344,5)
+        m.taper(tree.x,tree.y,y+h*.26,y+h*.67,.22,4.2,0x85956F,6)
+        m.taper(tree.x,tree.y,y+h*.67,y+h,4.2,.01,0x95A879,6)
     return m
 
 
@@ -244,19 +257,24 @@ def build(b1, b3):
     land = SCENE.difference(water)
     island = max(polygons(DISTRICT.intersection(land)),key=lambda p:p.area)
     streets,foot,lines,lamps = avenues(b3)
-    meshes, blocks, other, buildings = houses(b3,heights(b1),island)
-    meshes['Ground'],park,woods = ground(b3,land,streets,foot)
-    meshes['Gardens'] = accents(island,buildings,streets,foot,park,woods,lamps)
+    bridges = list(features(b3,'BUIN_L'))
+    tumski = next(line for line,row in bridges if row['NAZWA']=='Most Tumski')
+    terrain = Terrain(DATA,(E,N),water,tumski,island)
+    meshes, blocks, other, buildings = houses(b3,heights(b1),island,terrain)
+    meshes['Ground'],park,woods = ground(b3,land,streets,foot,terrain)
+    meshes['Water'] = terrain.water
+    meshes['Gardens'] = accents(island,buildings,streets,foot,park,woods,lamps,terrain)
     meshes['Bridges'] = Mesh()
-    for line,row in features(b3,'BUIN_L'):
-        bridge(meshes['Bridges'],line,row['SZEROKOSC'] or 3,row['NAZWA']=='Most Tumski')
+    for line,row in bridges:
+        bridge(meshes['Bridges'],line,row['SZEROKOSC'] or 3,line is tumski,terrain)
     # One straight vertical barrier per segment. Ignore small architectural recesses.
     limits = island.difference(buildings)
     connected = next(p for p in polygons(limits) if p.contains(Point(0,-48)))
     barriers = [coords(r) for r in rings(connected.simplify(.42))]
     print('play area',round(connected.area),'m²,',sum(len(r)-1 for r in barriers),'barriers')
     data = dict(origin=[E,N],boundary=outlines(island,.3)[0], barriers=barriers, buildings=blocks,
-                background=other, water=outlines(water,.75), park=outlines(park,.95), streets=lines)
+                background=other, water=outlines(water,.75), park=outlines(park,.95), streets=lines,
+                terrain=terrain.map)
     export(OUTPUT/'island.glb',meshes)
     (OUTPUT/'island.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
 

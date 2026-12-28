@@ -13,6 +13,8 @@
 
 В ветке `tumski-3d` новый клиент начинается с `www/index.html`, `www/start.js`, `www/scene.js` и `www/island.js`. Модель и карта обновляются вместе через [экспорт острова](docs/tumski-3d/04-implementation.md#черновая-модель-острова). Преграды для зданий — невидимые вертикальные стенки вдоль упрощённых контуров. [План](PLAN.md) и верхний раздел [BACKLOG.md](BACKLOG.md#тумский-остров-3d) относятся к 3D. Упомянутые ниже модули прежней SPA доступны в [архивной версии](www/README.md). При запуске через `make dev` и сборке через `make build` локальные модули Three.js и лицензии подготавливаются из зависимостей. Перед нативной сборкой обновлять обе копии веб-клиента через `make cap-sync`.
 
+Для привязки объектов к рельефу используйте `Terrain.height(x,z)` при экспорте и `groundHeight(map.terrain,x,z)` в клиенте. Обе функции возвращают локальные метры относительно площади. [Исходники B4 и проверка высот](docs/tumski-3d/04-implementation.md#рельеф-острова).
+
 ### Required Reading (in order):
 1. **SECURITY.md** - Security requirements and practices (READ FIRST!)
 2. **ARCHITECTURE.md** - System architecture and technical decisions

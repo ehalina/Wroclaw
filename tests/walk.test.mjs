@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createWalls, walk } from '../www/walk.js';
 import { views } from '../www/island.js';
+import { groundHeight } from '../www/terrain.js';
 
 const map = JSON.parse(readFileSync(new URL('../www/island.json',import.meta.url)));
 const nearby = createWalls(map.barriers);
@@ -31,13 +32,20 @@ test('simple walls keep a gap on a sprint, slide, and block corners', () => {
   assert(pos.z < -7);
 });
 
-function follow(route) {
+function follow(route,run) {
   const pos = { x:route[0][0], z:route[0][1] };
+  let height = groundHeight(map.terrain,pos.x,pos.z);
+  const speed = run ? 26.4 : 8.8;
   for (const [x,z] of route.slice(1)) {
     const yaw = Math.atan2(pos.x-x,pos.z-z);
     const length = Math.hypot(pos.x-x,pos.z-z);
-    const steps = Math.ceil(length/.55);
-    for (let i=0;i<steps;i++) walk(pos,yaw,0,1,length/steps/26.4,nearby,true);
+    const steps = Math.ceil(length*30/speed);
+    for (let i=0;i<steps;i++) {
+      walk(pos,yaw,0,1,length/steps/speed,nearby,run);
+      const next = groundHeight(map.terrain,pos.x,pos.z);
+      assert(Math.abs(next-height) < .3*length/steps, 'sharp step at ' + [pos.x,pos.z]);
+      height = next;
+    }
     assert(Math.hypot(pos.x-x,pos.z-z)<.002, 'blocked on approach to ' + [x,z]);
   }
 }
@@ -52,8 +60,10 @@ test('continuous routes reach the bridge, cathedral, river, garden and eastern e
     [[147,-70],[147.2,-78.1],[143,-85],[143,-101]]
   ];
   for (const route of routes) {
-    follow(route);
-    follow([...route].reverse());
+    for (const run of [false,true]) {
+      follow(route,run);
+      follow([...route].reverse(),run);
+    }
   }
 });
 

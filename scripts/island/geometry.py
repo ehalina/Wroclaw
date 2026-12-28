@@ -81,14 +81,14 @@ class Mesh:
             self.quad(at(bottom[i], low), at(top[i], high), at(top[i+1], high),
                       at(bottom[i+1], low), color)
 
-    def ridge(self, shape, eaves, rise, wall, roof):
+    def ridge(self, shape, eaves, rise, wall, roof, bottom=0):
         # Split the outline at the ridge so both roof slopes stay planar.
         a, b, c, _ = list(shape.minimum_rotated_rectangle.exterior.coords)[:4]
         if math.dist(a,b) > math.dist(b,c):
             a, b = b, c
         width = math.dist(a,b)
         if width < .5:
-            self.prism(shape, 0, eaves, wall, roof)
+            self.prism(shape, bottom, eaves, wall, roof)
             return
         ux, uz = (b[0]-a[0])/width, (b[1]-a[1])/width
         x, z = (a[0]+b[0])/2, (a[1]+b[1])/2
@@ -103,25 +103,26 @@ class Mesh:
                     points = list(path.coords)
                     for p, q in zip(points, points[1:]):
                         if min(height(*p), height(*q)) < eaves + rise - .0001:
-                            self.quad(at(p,0),at(p,height),at(q,height),at(q,0),wall)
+                            self.quad(at(p,bottom),at(p,height),at(q,height),at(q,bottom),wall)
                 self.surface(part, height, roof)
 
 
 def export(path, groups):
     binary = bytearray()
     doc = dict(asset=dict(version="2.0", generator="Tumski / massing",
-                          copyright="GUGiK, Wrocław 0264, LoD1 2024 (CC BY 4.0), BDOT10k. Adapted."),
+                          copyright="GUGiK, Wrocław 0264, LoD1 2024 (CC BY 4.0), BDOT10k, NMT 2025-03-20. Adapted."),
                scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], bufferViews=[], accessors=[])
-    def attribute(array, kind, normalized=False):
+    def attribute(array, kind):
         data = array.tobytes()
-        doc['bufferViews'].append(dict(buffer=0, byteOffset=len(binary), byteLength=len(data), target=34962))
+        target = 34963 if kind=='SCALAR' else 34962
+        doc['bufferViews'].append(dict(buffer=0, byteOffset=len(binary), byteLength=len(data), target=target))
         binary.extend(data)
         binary.extend(bytes(-len(data) % 4))
         acc = dict(bufferView=len(doc['bufferViews'])-1, type=kind, count=len(array),
-                   componentType=5121 if normalized else 5126)
-        if normalized:
+                   componentType={'f':5126,'B':5121,'I':5125,'H':5123}[array.dtype.char])
+        if kind=='VEC4':
             acc['normalized'] = True
-        else:
+        if kind=='VEC3':
             acc.update(min=array.min(axis=0).tolist(), max=array.max(axis=0).tolist())
         doc['accessors'].append(acc)
         return len(doc['accessors'])-1
@@ -132,16 +133,24 @@ def export(path, groups):
         valid = np.linalg.norm(np.cross(tris[:,1]-tris[:,0], tris[:,2]-tris[:,0]), axis=1) > 1e-6
         vertices = tris[valid].reshape(-1,3)
         rgb = np.array(mesh.colors, dtype=np.uint32)[valid.repeat(3)]
+        primitive = {}
+        if name == 'Ground':
+            # Share positions within one material, retaining hard edges along
+            # curbs and quay walls. Three.js averages normals at shared vertices.
+            _,first,indices = np.unique(np.column_stack((vertices,rgb)),axis=0,
+                                        return_index=True,return_inverse=True)
+            vertices,rgb = vertices[first],rgb[first]
+            primitive['indices'] = attribute(indices.astype('<u2' if len(first)<65536 else '<u4'),'SCALAR')
         channels = ((rgb[:,None] >> [16,8,0]) & 255) / 255
         linear = np.where(channels < .04045, channels/12.92, ((channels+.055)/1.055)**2.4)
         colors = np.column_stack((linear, np.ones(len(linear))))
-        attrs = dict(POSITION=attribute(vertices,'VEC3'),
-                     COLOR_0=attribute(np.rint(colors*255).astype('u1'),'VEC4',True))
+        primitive['attributes'] = dict(POSITION=attribute(vertices,'VEC3'),
+                                       COLOR_0=attribute(np.rint(colors*255).astype('u1'),'VEC4'))
         idx = len(doc['nodes'])
         doc['scenes'][0]['nodes'].append(idx)
         doc['nodes'].append(dict(name=name, mesh=idx))
-        doc['meshes'].append(dict(name=name, primitives=[dict(attributes=attrs)]))
-        print(name, len(vertices)//3, "triangles")
+        doc['meshes'].append(dict(name=name, primitives=[primitive]))
+        print(name, valid.sum(), "triangles")
     doc['buffers'] = [dict(byteLength=len(binary))]
     header = json.dumps(doc, separators=(',',':')).encode()
     header += b' ' * (-len(header) % 4)

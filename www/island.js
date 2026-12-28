@@ -31,9 +31,7 @@ function paving(material) {
   };
 }
 
-function river() {
-  const surface = new THREE.PlaneGeometry(1850, 1700);
-  surface.rotateX(-Math.PI/2);
+function waterMaterial() {
   const material = new THREE.MeshLambertMaterial({color:0x72a9b5});
   material.onBeforeCompile = shader => {
     shader.vertexShader = 'varying vec2 riverXZ;\n' + shader.vertexShader.replace(
@@ -46,10 +44,7 @@ function river() {
       diffuseColor.rgb += vec3(.32,.23,.13)*ripples;
       `);
   };
-  const water = new THREE.Mesh(surface,material);
-  water.position.y = -1.5;
-  water.receiveShadow = true;
-  return water;
+  return material;
 }
 
 export async function loadIsland() {
@@ -68,10 +63,9 @@ export async function loadIsland() {
     if (!mesh.isMesh) return;
     mesh.geometry.computeVertexNormals();
     mesh.material.dispose();
-    mesh.material = mesh.name === 'Ground' ? ground : stone;
-    mesh.castShadow = mesh.name !== 'Ground';
+    mesh.material = mesh.name === 'Ground' ? ground : mesh.name === 'Water' ? waterMaterial() : stone;
+    mesh.castShadow = mesh.material === stone;
     mesh.receiveShadow = true;
   });
-  model.add(river());
   return {model, map};
 }
