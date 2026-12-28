@@ -1,10 +1,17 @@
-# Wroclaw Storywalk
+# Тумский остров 3D
+
+**[Генеральный план](PLAN.md)** · [Итог исследования](docs/tumski-3d/03-decision.md) · [Источники и лицензии](docs/tumski-3d/01-sources.md) · [Задачи](BACKLOG.md#тумский-остров-3d)
+
+Ветка `tumski-3d` предназначена для новой прогулки от первого лица на Android и iOS. Исследование готово к согласованию. Разработка начнётся после одобрения.
+
+В [www](www/README.md) оставлен указатель на материалы старой прогулки. [Ревью](docs/tumski-3d/README.md) и [каталог 51 вида](docs/tumski-3d/scenes.json) помогут выбрать исходники. В этой ветке запускаемой прогулки пока нет. Приведённые ниже команды и характеристики относятся к [Storywalk 2D](https://github.com/ehalina/Wroclaw/tree/0911ec5894b399910e0a6d374a264489402134d3).
+
+---
+
+## Wroclaw Storywalk · 2D
 
 **Version:** 0.1.0
 **Last Updated:** 2026-12-28
-
-> **Тумский остров 3D** · [Ревью и материалы](docs/tumski-3d/README.md) · [Каталог сцен](docs/tumski-3d/scenes.json) · [План](BACKLOG.md)
-> Ветка `feature/tumski-3d` подготовлена для новой версии. Пока `make dev` запускает исходную 2D-прогулку.
 
 Static interactive tour of historic Wroclaw, currently centered on Tumski Island. The project runs as a vanilla JavaScript web app and is wrapped for Android/iOS with Capacitor.
 
