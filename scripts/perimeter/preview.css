@@ -1,0 +1,38 @@
+#banks {
+  position: absolute;
+  left: calc(env(safe-area-inset-left, 0px) + var(--edge));
+  top: calc(var(--top) + 52px);
+  display: flex;
+  align-items: center;
+  border-radius: 24px;
+  background: #fffdf5f0;
+  box-shadow: 0 3px 16px #2c343719;
+  font-size: 14px;
+}
+#banks button, #banks a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 24px;
+  font-weight: 600;
+  color: inherit;
+}
+#banks button { gap: 9px; }
+#banks button[aria-pressed=true] { background: #21383f; color: #fffdf5; }
+#banks button::after {
+  content: '';
+  border-radius: 12px;
+  width: 28px;
+  height: 18px;
+  background: radial-gradient(circle at 9px 9px, #fffdf5 5.7px, transparent 6.5px), #899393;
+}
+#banks button[aria-pressed=true]::after {
+  background: radial-gradient(circle at 19px 9px, #21383f 5.7px, transparent 6.5px), #eabe7e;
+}
+#banks a { font-size: 13px; text-underline-offset: 3px; }
+#banks a::after { content: '↗'; margin-left: 5px; }
+#view:not([data-state=ready]) ~ #banks { display: none; }
+@media (max-width: 610px) {
+  main:has(#stats:not([hidden])) #banks { display: none; }
+}

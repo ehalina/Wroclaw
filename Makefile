@@ -47,7 +47,9 @@ help:
 install:
 	npm install
 
-dev: start
+dev:
+	node scripts/prepare-three.mjs
+	python3 scripts/perimeter/serve.py $(PORT)
 
 build:
 	npm run build
