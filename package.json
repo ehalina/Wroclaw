@@ -2,6 +2,7 @@
   "name": "wroclaw-tumski-tour",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "description": "Interactive Tumski Island tour wrapped with Capacitor.",
   "scripts": {
     "prebuild": "node scripts/prepare-three.mjs",

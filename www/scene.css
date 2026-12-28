@@ -9,7 +9,42 @@
 }
 body { margin: 0; background: #d3dddb; }
 main, canvas { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
-canvas { display: block; }
+canvas { display: block; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+canvas.looking { cursor: grabbing; }
+#controls, #stick {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  transform: translate(-50%, -50%);
+}
+#controls { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  canvas[data-state=ready] ~ #controls {
+    display: block;
+    background: #21383fe0;
+    color: #fffaf0;
+    left: 50%;
+    bottom: 0;
+    width: max-content;
+    max-width: 90%;
+    text-align: center;
+    border-radius: 22px;
+    padding: 11px 18px;
+    font-size: 13px;
+  }
+}
+#controls kbd { letter-spacing: 2px; font-weight: bold; }
+#controls span { margin: 0 6px; }
+#stick {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  background: #21383f52;
+  border: 1px solid #fffaf0ab;
+  border-radius: 50%;
+}
+#stick div { width: 32px; height: 32px; border-radius: 50%; background: #fffaf0de; }
 header {
   position: absolute;
   top: var(--top);

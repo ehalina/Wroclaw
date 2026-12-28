@@ -22,7 +22,7 @@ async function ready(page) {
   await expect(page.locator('#view')).toHaveAttribute('data-state', 'ready', { timeout: 15_000 });
   await expect(page.locator('#status')).toBeHidden();
   await expect(page.locator('canvas')).toHaveCount(1);
-  await expect(page.locator('#build')).toHaveText('4.2.1');
+  await expect(page.locator('#build')).toHaveText('4.2.2');
 }
 
 async function checkView(page, label) {
@@ -137,4 +137,81 @@ test('pause, resume and graphics context recovery', async ({page}) => {
     await ready(page);
     await checkView(page, 'restored');
   }
+});
+
+async function scenePixels(page) {
+  // Compare only the rendered scene, outside of the controls and hint.
+  const {width, height} = page.viewportSize();
+  await page.evaluate(() => new Promise(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  return (await page.screenshot({ scale: 'css', clip: {
+    x: 30, y: 100, width: width - 60, height: height - 200
+  }})).toString('base64');
+}
+
+test('WASD and right drag work together, release and blur stop input', async ({page}) => {
+  await page.goto('/');
+  await ready(page);
+  const view = () => scenePixels(page);
+  const first = await view();
+  await page.mouse.move(110, 150);
+  await page.mouse.down();
+  await page.mouse.move(170, 140);
+  await page.mouse.up();
+  expect(await view() === first).toBe(true);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(230, 120, {steps: 3});
+  await page.mouse.up({ button: 'right' });
+  await expect.poll(async () => await view() !== first).toBe(true);
+  const turned = await view();
+  await page.mouse.move(110, 180);
+  expect(await view() === turned).toBe(true);
+  const suppressed = await page.locator('#view').evaluate(canvas =>
+    !canvas.dispatchEvent(new MouseEvent('contextmenu', { cancelable: true })));
+  expect(suppressed).toBe(true);
+
+  await page.keyboard.down('KeyW');
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(50, 200, {steps: 4});
+  await page.mouse.up({ button: 'right' });
+  await expect.poll(async () => await view() !== first).toBe(true);
+  await page.keyboard.up('KeyW');
+  for (const key of ['KeyA', 'KeyS', 'KeyD']) {
+    const before = await view();
+    await page.keyboard.down(key);
+    await expect.poll(async () => await view() !== before).toBe(true);
+    await page.keyboard.up(key);
+  }
+  await page.keyboard.down('KeyW');
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  const stopped = await view();
+  expect(await view() === stopped).toBe(true);
+  await page.keyboard.up('KeyW');
+});
+
+test('two fingers keep their roles across the centre and stop on cancel', async ({page}, info) => {
+  test.skip(info.project.name !== 'chromium-mobile', 'Multitouch input uses Chromium mobile emulation');
+  await page.goto('/');
+  await ready(page);
+  const session = await page.context().newCDPSession(page);
+  const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', {type, touchPoints});
+  const left = { id: 1, x: 80, y: 550 };
+  const right = { id: 2, x: 310, y: 350 };
+  const stick = page.locator('#stick');
+  await touch('touchStart', left, right);
+  await expect(stick).toBeVisible();
+  await expect(page.locator('#view')).toHaveClass('looking');
+  const before = await scenePixels(page);
+  await touch('touchMove', left, {...right, x: 180});
+  await expect.poll(async () => await scenePixels(page) !== before).toBe(true);
+  await touch('touchMove', {...left, x: 225, y: 485}, {...right, x: 180});
+  await touch('touchEnd', {...right, x: 180});
+  await expect(page.locator('#view')).not.toHaveClass('looking');
+  await expect(stick).toBeVisible();
+  const moving = await scenePixels(page);
+  await expect.poll(async () => await scenePixels(page) !== moving).toBe(true);
+  await touch('touchCancel');
+  await expect(stick).toBeHidden();
+  const stopped = await scenePixels(page);
+  expect(await scenePixels(page) === stopped).toBe(true);
 });

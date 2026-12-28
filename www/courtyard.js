@@ -4,6 +4,26 @@ import * as THREE from './vendor/three/three.module.js';
 const radius = 1.38;
 const spring = 2.08;
 const halfDepth = .49;
+const wallStart = 1.92;
+const wallAngle = .32;
+const wallLength = 9;
+const rule = { x: 2.28, z: 1.12 };
+
+// Footprints of the bases, independent of the triangles used for rendering.
+export function courtyardObstacles() {
+  const boxes = [];
+  function box(x, z, width, depth, angle = 0) {
+    boxes.push({ x, z, halfWidth: width / 2, halfDepth: depth / 2,
+      cos: Math.cos(angle), sin: Math.sin(angle) });
+  }
+  for (const sign of [-1, 1]) {
+    box(sign * (radius + .31), 0, .85, 1.28);
+    box(sign * (wallStart + wallLength / 2 * Math.cos(wallAngle)),
+      -wallLength / 2 * Math.sin(wallAngle), wallLength, .86, sign * wallAngle);
+  }
+  box(rule.x, rule.z, .34, .3);
+  return boxes;
+}
 const palette = {
   stone: 0xf4e4cc, trim: 0xfff0d7, wall: 0xd1bbac, base: 0xb29277,
   joint: 0x78615a, paving: 0xe0d4c6, iron: 0x182b34, brass: 0xffb03f
@@ -42,7 +62,7 @@ function masonry() {
       const dx = Math.abs(point.x) - radius;
       const dz = Math.abs(point.z) - halfDepth;
       const pier = Math.hypot(Math.max(0, -dx, dx - .64), Math.max(0, dz));
-      const wall = dx > .55 ? Math.abs(point.z + (dx - .54) * Math.tan(.32)) - .3 : Infinity;
+      const wall = dx > .55 ? Math.abs(point.z + (dx - .54) * Math.tan(wallAngle)) - .3 : Infinity;
       const ground = Math.hypot(Math.min(pier, Math.max(wall, 0)), Math.max(0, point.y));
       const ao = 1 - .58 * Math.exp(-2.6 * ground);
       colors.push(color.r * ao, color.g * ao, color.b * ao);
@@ -116,10 +136,10 @@ function arch({ add, block }) {
 function walls({ block }) {
   const { wall, base, stone, trim } = palette;
   for (const sign of [-1, 1]) {
-    const angle = sign * .32;
-    const length = 9;
-    const middle = sign * (1.92 + length / 2 * Math.cos(angle));
-    const back = -length / 2 * Math.sin(.32);
+    const angle = sign * wallAngle;
+    const length = wallLength;
+    const middle = sign * (wallStart + length / 2 * Math.cos(angle));
+    const back = -length / 2 * Math.sin(wallAngle);
     block(middle, 1.08, back, length, 2.16, .47, base, .016, angle);
     for (let row = 0; row < 5; row++) {
       const step = length / 7;
@@ -129,8 +149,8 @@ function walls({ block }) {
         const end = Math.min(length, (i + 1) * step - shift);
         const offset = (start + end) / 2;
         const shade = .91 + .045 * Math.cos(i * 35 + row * 52);
-        block(sign * (1.92 + offset * Math.cos(angle)), .535 + row * .35,
-          -offset * Math.sin(.32), end - start - .004, .347, .51, wall, .005, angle, shade);
+        block(sign * (wallStart + offset * Math.cos(angle)), .535 + row * .35,
+          -offset * Math.sin(wallAngle), end - start - .004, .347, .51, wall, .005, angle, shade);
       }
     }
     block(middle, .14, back, length, .28, .68, base, .012, angle);
@@ -139,8 +159,8 @@ function walls({ block }) {
     block(middle, 2.215, back, length, .13, .72, trim, .014, angle);
 
     for (const offset of [2.4, 5.3, 8.2]) {
-      const x = sign * (1.92 + offset * Math.cos(angle));
-      const z = -offset * Math.sin(.32);
+      const x = sign * (wallStart + offset * Math.cos(angle));
+      const z = -offset * Math.sin(wallAngle);
       block(x, 1.15, z, .45, 2.3, .72, wall, .013, angle);
       block(x, .18, z, .59, .36, .86, base, .015, angle);
       block(x, 2.36, z, .62, .14, .9, stone, .012, angle);
@@ -166,7 +186,7 @@ function paving({ block }) {
 }
 
 function metre({ block }) {
-  const x = 2.28, z = 1.12;
+  const { x, z } = rule;
   const { iron, brass, trim } = palette;
   block(x, .03, z, .34, .06, .3, iron, .008);
   block(x, .514, z, .15, .95, .115, iron, .005);

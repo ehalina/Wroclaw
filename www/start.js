@@ -18,6 +18,7 @@ function message(text) {
   stats.hidden = toggle.hidden = true;
   toggle.setAttribute('aria-expanded', 'false');
   canvas.dataset.state = 'error';
+  scene?.resetInput();
   stop();
 }
 
@@ -66,9 +67,9 @@ function draw(now) {
   }
 }
 
-// A fixed view needs another frame only on resize, resume or for measurement.
 function refresh() {
   stop();
+  scene?.resetInput();
   if (!scene || lost || paused || document.hidden) return;
   scene.resize();
   requestFrame();
@@ -87,6 +88,7 @@ document.addEventListener('keydown', event => {
 document.addEventListener('visibilitychange', refresh);
 window.addEventListener('pagehide', event => {
   paused = true;
+  scene?.resetInput();
   stop();
   if (!event.persisted) scene?.dispose();
 });
@@ -106,7 +108,7 @@ async function start() {
       return;
     }
     const { createScene } = await import('./scene.js');
-    scene = createScene(canvas, context);
+    scene = createScene(canvas, context, requestFrame);
     canvas.addEventListener('webglcontextrestored', () => {
       lost = false;
       refresh();
