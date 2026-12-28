@@ -1,3 +1,4 @@
+import { textureBytes } from './diagnostics.js';
 import * as THREE from './vendor/three/three.module.js';
 import { loadIsland, views } from './island.js';
 import { createWalls } from './walk.js';
@@ -75,6 +76,20 @@ export async function createScene(canvas, context, requestFrame) {
     resize, visit, map, camera,
     resetInput: controls.reset,
     restore() { renderer.shadowMap.needsUpdate = true; },
+    resources() {
+      const shadow = sunlight.shadow.map;
+      const textures = new Set([shadow?.texture, shadow?.depthTexture].filter(Boolean));
+      scene.traverse(mesh => {
+        const map = mesh.material?.map;
+        if (map && renderer.properties.has(map)) textures.add(map);
+      });
+      return {
+        ...renderer.info.memory,
+        estimatedTextureBytes: [...textures].reduce((sum, map) => sum + textureBytes(map), 0),
+        devicePixelRatio: window.devicePixelRatio || 1,
+        renderPixelRatio: renderer.getPixelRatio()
+      };
+    },
     render() {
       if (controls.advance()) requestFrame();
       sky.position.copy(camera.position);

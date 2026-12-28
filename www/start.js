@@ -1,3 +1,6 @@
+import { createDiagnostics } from './diagnostics.js';
+
+let diagnostics;
 const canvas = document.getElementById('view');
 const status = document.getElementById('status');
 const toggle = document.getElementById('toggle');
@@ -62,6 +65,8 @@ function message(text) {
 }
 
 function stop() {
+  diagnostics?.dispose();
+  diagnostics = null;
   cancelAnimationFrame(frame);
   frame = lastSample = frames = 0;
 }
@@ -75,7 +80,17 @@ function requestFrame() {
 function draw(now) {
   frame = 0;
   try {
-    const { calls, triangles } = scene.render();
+    if (!stats.hidden) {
+      diagnostics ??= createDiagnostics(canvas.getContext('webgl2'));
+      diagnostics.begin(now);
+    }
+    let render;
+    try {
+      render = scene.render();
+    } finally {
+      diagnostics?.end();
+    }
+    const { calls, triangles } = render;
     if (lost || !calls || !triangles) throw new Error('Empty frame');
     if (first === null) {
       first = Math.round(performance.now());
@@ -105,10 +120,14 @@ function draw(now) {
           firstFrameMs: first,
           buffer: { width: canvas.width, height: canvas.height },
           frameMs: ms || null,
+          fps: ms ? 1000 / ms : null,
+          ...diagnostics.sample(),
+          ...scene.resources(),
           calls, triangles,
           position: { x, z },
           speedMps: speed
         };
+        showDiagnostics(snapshot);
         copyStats.disabled = false;
         sampleX = x;
         sampleZ = z;
@@ -120,6 +139,21 @@ function draw(now) {
   } catch {
     message('Не удалось отрисовать сцену. Попробуйте перезапустить просмотр.');
   }
+}
+
+function showDiagnostics(data) {
+  const set = (id, value) => { document.getElementById(id).textContent = value; };
+  const time = ms => ms === null ? '…' : ms.toFixed(2) + ' мс';
+  set('fps', data.fps?.toFixed(1) ?? '…');
+  set('low', data.fps1Low?.toFixed(1) ?? data.frameSamples + '/100');
+  set('p95', time(data.frameP95Ms));
+  set('p99', time(data.frameP99Ms));
+  set('cpu', time(data.cpuMs));
+  set('gpu', data.gpuTimerSupported ? time(data.gpuMs) : 'н/д');
+  set('ratio', data.devicePixelRatio.toFixed(2) + ' / ' + data.renderPixelRatio.toFixed(2));
+  set('geometries', data.geometries);
+  set('textures', data.textures);
+  set('memory', '≈ ' + (data.estimatedTextureBytes / 1048576).toFixed(1) + ' МиБ');
 }
 
 function refresh() {

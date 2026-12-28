@@ -82,6 +82,16 @@ test('first frame, local resources, rotation and diagnostics', async ({page}) =>
   const stats = await page.evaluate(() => window.copied);
   expect(stats.buffer).toEqual(await page.locator('#view').evaluate(({width,height}) => ({width,height})));
   for (const key of ['firstFrameMs', 'frameMs', 'calls', 'triangles']) expect(stats[key]).toBeGreaterThan(0);
+  for (const key of ['fps', 'frameSamples', 'frameP95Ms', 'geometries', 'textures', 'estimatedTextureBytes', 'renderPixelRatio']) {
+    expect(stats[key]).toBeGreaterThan(0);
+  }
+  expect(stats.frameP99Ms).toBeGreaterThanOrEqual(stats.frameP95Ms);
+  expect(stats.devicePixelRatio).toBe(await page.evaluate(() => devicePixelRatio));
+  expect(stats.renderPixelRatio).toBeLessThanOrEqual(2);
+  expect(stats.cpuMs).toBeGreaterThanOrEqual(0);
+  if (stats.gpuSamples) expect(stats.gpuMs).toBeGreaterThanOrEqual(0);
+  else expect(stats.gpuMs).toBeNull();
+  if (!stats.gpuTimerSupported) await expect(panel.locator('#gpu')).toHaveText('н/д');
   expect(stats.speedMps).toBe(0);
   await view.click();
   const { position, direction } = await page.evaluate(() => window.copied);
