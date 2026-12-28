@@ -35,19 +35,20 @@ async function checkView(page, label) {
   const bytes = await page.screenshot({ scale: 'css', caret: 'initial' });
   await test.info().attach(label, { body: bytes, contentType: 'image/png' });
   const { data, width, height } = PNG.sync.read(bytes);
-  // Both towers have dark lancets, pale stone and blue sky alongside them.
+  // Both spires silhouette against the warm opening in the clouds.
+  // Portrait uses an 80° vertical field of view, landscape uses 71°.
+  const scale = width < height ? Math.tan(71*Math.PI/360) / Math.tan(80*Math.PI/360) : 1;
+  const pixel = (dx,y) => 4*(width*y + Math.floor(width/2 + dx*height*scale));
   for (const sign of [-1,1]) {
-    let sky = 0, stone = 0, openings = 0;
-    for (let y = Math.round(height*.18); y < height*.6; y++) {
-      for (let dx = 1; dx < height*.15; dx++) {
-        const i = (width*y + Math.floor(width/2) + dx*sign)*4;
-        const r=data[i], g=data[i+1], b=data[i+2];
-        if (b-r > 32) sky++;
-        if (r > 145 && r-b > 15) stone++;
-        if (r < 134 && r > b && g < 105) openings++;
-      }
+    let silhouettes = 0;
+    for (let y = Math.round(height*(.5-.31*scale)); y < height*(.5-.15*scale); y++) {
+      const gap = pixel(-.008,y);
+      const tower = pixel(sign*.05,y);
+      const sky = pixel(sign*.115,y);
+      if (data[gap] > data[gap+2]+15 && data[tower] > 45 &&
+          Math.min(data[sky],data[gap]) > data[tower]+35) silhouettes++;
     }
-    for (const count of [sky, stone, openings]) expect(count).toBeGreaterThan(height*height*.0007);
+    expect(silhouettes).toBeGreaterThan(height*.025);
   }
 }
 

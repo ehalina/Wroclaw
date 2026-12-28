@@ -1,3 +1,4 @@
+import { morningAir } from './air.js';
 import { textureBytes } from './diagnostics.js';
 import * as THREE from './vendor/three/three.module.js';
 import { loadIsland, views } from './island.js';
@@ -110,6 +111,7 @@ export async function createScene(canvas, context, requestFrame) {
     camera.rotation.set(view.pitch,yaw,0,'YXZ');
     requestFrame();
   }
+  const tickAir = morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facades});
   visit(views[0]);
   const inspection = cathedralViews.get(new URLSearchParams(location.search).get('katedra'));
   if (facades) facades.visible = false;
@@ -160,6 +162,7 @@ export async function createScene(canvas, context, requestFrame) {
         sunlight.position.copy(sunlight.target.position).add(sunVector);
         renderer.shadowMap.needsUpdate=true;
       }
+      tickAir();
       renderer.info.reset();
       const active=water.update(renderer,scene,camera,renderer.shadowMap.needsUpdate ||
         screensVisible!==facades?.visible);

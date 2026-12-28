@@ -10,6 +10,8 @@ test('cathedral modes share a view, hide prints and reuse textures offline', asy
   page.on('console',message => {
     if (message.type()==='error' && /webgl|shader/i.test(message.text())) errors.push(message.text());
   });
+  // Freeze cloud drift and lantern flicker for pixel-identical comparisons.
+  await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/?katedra=north');
   const buttons = page.locator('#katedra button');
   const facade = page.locator('#facades');

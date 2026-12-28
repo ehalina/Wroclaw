@@ -5,6 +5,8 @@ test('Storywalk prints, identification, map and a reversible switch on the same 
   page.on('request', request => {
     if (new URL(request.url()).pathname === '/facades.jpg') loads++;
   });
+  // Freeze cloud drift and lantern flicker for pixel-identical comparisons.
+  await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/');
   const button = page.getByRole('button',{name:'Фасады'});
   const caption = page.locator('#facade-info');

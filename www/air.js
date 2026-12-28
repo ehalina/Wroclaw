@@ -1,0 +1,246 @@
+import * as T from './vendor/three/three.module.js';
+
+// A seamless octave field for the sky, light and the thin veil above the water.
+function weatherMap() {
+  const N=256, field=new Float32Array(N*N);
+  let seed=76210;
+  for(let n=4;n<=256;n*=2){
+    const grid=Float32Array.from({length:n*n},()=>{
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      return seed/4294967296-.5;
+    });
+    function at(x,y){return grid[(x%n)+(y%n)*n]}
+    const gain=.62*(4/n)**.74;
+    for(let i=0;i<field.length;i++){
+      const X=(i%N)*n/N,Y=Math.floor(i/N)*n/N,x=Math.floor(X),y=Math.floor(Y);
+      const u=(X-x)**2*(3-2*(X-x)),v=(Y-y)**2*(3-2*(Y-y));
+      field[i]+=gain*((1-v)*(at(x,y)*(1-u)+at(x+1,y)*u)+v*(at(x,y+1)*(1-u)+at(x+1,y+1)*u));
+    }
+  }
+  const bytes=Uint8Array.from(field,f=>Math.max(0,Math.min(255,Math.round((.5+f)*255))));
+  const t=new T.DataTexture(bytes,N,N,T.RedFormat);
+  t.wrapS=t.wrapT=T.RepeatWrapping;
+  t.generateMipmaps=true;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipMapLinearFilter;
+  t.needsUpdate=true;
+  return t;
+}
+
+const common=`
+  uniform sampler2D weather;
+  uniform vec3 eastSun;
+  uniform float secondsAir;
+  uniform float uncanny;
+  vec3 horizonAir(float toward) {
+    vec3 clear = mix(vec3(.38,.487,.58),vec3(.69,.708,.65),toward);
+    vec3 old = mix(vec3(.204,.35,.404),vec3(.48,.56,.52),toward);
+    return mix(clear,old,uncanny);
+  }
+  float rays(vec3 dir,float cosSun) {
+    vec3 across=normalize(vec3(-eastSun.z,0.,eastSun.x));
+    vec3 vertical=cross(across,eastSun);
+    vec2 disc=vec2(dot(dir,across),dot(dir,vertical));
+    float rr=dot(disc,disc);
+    vec2 radial=disc*inversesqrt(rr+.00036);
+    float gate=texture2D(weather,vec2(.724,.712)+radial*.27+vec2(.00043*secondsAir,.0)).r;
+    float cut=dot(radial,vec2(.916,-.402));
+    float crack=.82*exp2(-126.*(cut+.096)*(cut+.096))+.65*exp2(-860.*(cut-.12)*(cut-.12));
+    crack+=.45*exp2(-320.*(cut-.55)*(cut-.55));
+    float shade = smoothstep(.49,.65,gate);
+    return (.08+.52*shade+crack)*smoothstep(.63,.961,cosSun)*smoothstep(.0,.035,rr)*smoothstep(-.05,.20,-disc.y);
+  }
+`;
+
+const fog=`
+  vec3 air(vec3 base, vec3 ray) {
+    float dist=length(ray);
+    vec3 dir=ray/max(dist,.001);
+    float dotSun=max(dot(dir,eastSun),.0);
+    float front=dotSun*dotSun;
+    front*=front;
+    float high=front*front*front;
+    float span=max(dist-7.,0.);
+    vec3 world=ray+cameraPosition;
+    float crest=1.-smoothstep(-1.6,10.5,world.y);
+    float aboveWater=1.-smoothstep(-4.9,-1.7,world.y);
+    float depth=span*(.00305+.0043*crest+.0048*aboveWater);
+    vec3 shade=horizonAir(front);
+    vec3 gold=vec3(1.,.616,.263);
+    vec3 scatter=vec3(0.);
+    #ifdef SUNBREAK
+      vec2 drift=vec2(.00071,.00013)*secondsAir;
+      vec2 uv=world.xz-world.y*eastSun.xz/eastSun.y;
+      float aperture=texture2D(weather,uv*.009+vec2(.11,.47)+drift).r;
+      float mottled=smoothstep(.33,.73,aperture);
+
+      depth*= (1.01+uncanny*.76)*(.765+.572*(1.-mottled));
+      base*=mix(vec3(.76,.815,.9),vec3(1.15,1.07,.90),mottled);
+      base=mix(base, base*vec3(.71,.875,.94),uncanny);
+      float sunblind=smoothstep(.90,1.,dotSun);
+      float beam=rays(dir,dotSun);
+      float space=1.-exp2(-.024*span);
+      scatter=gold*space*((.076+.056*mottled)*sunblind+.27*beam);
+      shade+=gold*(.058*high + aboveWater*.025);
+      shade*=mix(1.,.90,uncanny);
+    #endif
+    float low=1.-smoothstep(-.3,3.8,world.y);
+    float band = .35*low*smoothstep(12.,82.,dist);
+    float trans=exp2(-depth-band-.0035*max(0.,span-115.));
+    // Air is applied in linear colour before the original sRGB transform.
+    base /= 1.+max(vec3(0.),base-.49)*(.42+.47*smoothstep(12.,112.,dist));
+    vec3 hazy = base*trans+shade*(1.-trans)+scatter;
+    return hazy;
+  }
+`;
+const skyFS=common+`
+  varying vec3 vL;
+  void main(){
+    vec3 dir=normalize(vL);
+    float sunCos=max(0.,dot(dir,eastSun));
+    float alt=max(.0,dir.y);
+    float s=sunCos*sunCos;
+    s*=s;
+    vec3 h=horizonAir(s);
+    vec3 zen=mix(vec3(.090,.184,.307),vec3(.031,.088,.148),uncanny);
+    vec3 colour=mix(h,zen,1.-exp2(-4.2*alt));
+    vec3 gold=vec3(1.,.615,.265);
+    #ifdef SUNBREAK
+      vec2 proj=dir.xz/(alt+.105);
+      vec2 uv=proj*.27+vec2(.024,.043)+vec2(.00071,.00013)*secondsAir;
+      float blanket=texture2D(weather,uv).r;
+      float detail=texture2D(weather,uv*2.83+vec2(.278,.49)).r;
+      float density=.68*blanket+.32*detail;
+      float cloud=smoothstep(.415,.617,density);
+      float split=smoothstep(.0,.19,alt);
+      float veil=cloud*split;
+      vec3 grey=mix(vec3(.27,.29,.327),vec3(.109,.13,.173),uncanny);
+      vec3 light=mix(vec3(.791,.773,.72),vec3(.5,.485,.451),uncanny);
+      vec3 bank=mix(light,grey,smoothstep(.41,.70,density));
+      bank*=1.+.42*(detail-.5);
+      float flare=exp2(17.*(sunCos-1.));
+      bank+=gold*flare*.65;
+      colour=mix(colour,bank,veil*.94);
+      colour+=gold*flare*(.94-.57*veil);
+      colour+=gold*rays(dir,sunCos)*.39*(1.-veil*.83)*smoothstep(.0,.13,alt);
+      colour+=vec3(1.,.814,.515)*exp2(162.*(sunCos-1.))*(1.63-veil*1.22);
+      colour+=vec3(1.,.93,.77)*smoothstep(.99966,.99988,sunCos)*(1.-veil*.8);
+    #else
+      colour+=gold*exp2(21.*(sunCos-1.))*.54;
+    #endif
+    gl_FragColor=vec4(colour,1.);
+    #include <colorspace_fragment>
+  }
+`;
+
+function glows(geometrySource,uniforms) {
+  const geo=new T.PlaneGeometry(1,1);
+  const mat=new T.ShaderMaterial({
+    uniforms,transparent:true,blending:T.AdditiveBlending,depthWrite:false,depthTest:true,
+    vertexShader:`
+      varying vec2 quad;
+      varying float range;
+      varying float wick;
+      void main(){
+        vec4 mv=modelViewMatrix*instanceMatrix*vec4(0.,3.485,0.,1.);
+        range=length(mv.xyz);
+        wick=fract(instanceMatrix[3].x*.046+instanceMatrix[3].z*.642);
+        mv.z+=.17;
+        mv.xy+=position.xy*min(4.5,2.4+.052*range);
+        gl_Position=projectionMatrix*mv;
+        quad=uv-.5;
+      }`,
+    fragmentShader:`
+      uniform float secondsAir;
+      uniform float uncanny;
+      varying vec2 quad;
+      varying float range;
+      varying float wick;
+      void main(){
+        float r=dot(quad,quad);
+        float halo=exp2(-18.*r)*.245+exp2(-109.*r)*.57;
+        float flicker=.90+.064*sin(wick*73.+secondsAir*2.75)+.028*sin(secondsAir*4.5+wick*8.);
+        float bright=smoothstep(.15,.80,wick);
+        float a=halo*(1.-smoothstep(.15,.245,r))*exp2(-.021*range)*flicker;
+        a*=mix(.52,1.04,bright)*(1.+uncanny*.44);
+        gl_FragColor=vec4(vec3(1.,.51,.121),a);
+      }`
+  });
+  const result=new T.InstancedMesh(geo,mat,geometrySource.instanceMatrix.count);
+  result.instanceMatrix=geometrySource.instanceMatrix;
+  result.frustumCulled=false;
+  result.name='Warm wicks';
+  result.renderOrder=10;
+  result.count=0;
+  return result;
+}
+
+export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facades}) {
+  const variant = Number(new URLSearchParams(location.search).get('m'));
+  const mode = [1,2,3,4].includes(variant) ? variant : 4;
+  if (mode === 1) return () => {};
+  const odd = mode === 4;
+  const src=scene.getObjectByName('Lantern glass');
+  const originals=new Set();
+  const waves=model.getObjectByName('Water');
+  const hemi=scene.children.find(m=>m.isHemisphereLight);
+  if (mode > 2) sunVector.set(502,odd ? 159 : 221,259);
+  sunlight.position.copy(sunlight.target.position).add(sunVector);
+  sunlight.color.setHex(odd ? 0xffc484 : 0xffd18b);
+  sunlight.intensity=odd ? 3 : mode===2 ? 3.3 : 4.7;
+  bounce.color.setHex(0x9dadcf);
+  bounce.intensity=odd ? .21 : .35;
+  hemi.color.setHex(odd ? 0x9eb7d5 : 0xb8c9ec);
+  hemi.groundColor.setHex(odd ? 0xa28783 : 0xc19d90);
+  hemi.intensity=odd ? .77 : mode===2 ? 1.38 : 1.04;
+
+  maps.weather=weatherMap();
+  const shared={
+    eastSun:{value:sunVector.clone().normalize()}, secondsAir:{value:0},
+    weather:{value:maps.weather}, uncanny:{value:odd ? 1 : 0}
+  };
+  const halo=mode>2 ? glows(src,shared) : null;
+  sky.material.dispose();
+  sky.material=new T.ShaderMaterial({
+    uniforms:shared,side:T.BackSide,depthWrite:false,
+    vertexShader: 'varying vec3 vL; void main(){vL=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:(mode>2?'#define SUNBREAK\n':'')+skyFS
+  });
+  scene.traverse(m=>{
+    if (!m.isMesh || m===sky) return;
+    const mat=m.material;
+    if(originals.has(mat))return;
+    originals.add(mat);
+    const prev=mat.onBeforeCompile;
+    const originalKey=mat.customProgramCacheKey();
+    mat.customProgramCacheKey=()=>originalKey+'|air'+Math.min(3,mode);
+    mat.onBeforeCompile=function(shader,renderer){
+      prev.call(this,shader,renderer);
+      Object.assign(shader.uniforms,shared);
+      const head=(mode>2?'#define SUNBREAK\n':'')+common+fog;
+      if (m===waves) {
+        shader.fragmentShader=head+shader.fragmentShader
+          .replace('vec3 sun = normalize(vec3(.73,.54,.782));','vec3 sun = eastSun;')
+          .replace('light = mix(light,vec3(.96,.81,.63),smoothstep(80.,390.,dist));',
+          'light = air(light*mix(vec3(.91,.934,1.),vec3(.61,.79,.92),uncanny),world-cameraPosition);');
+        return;
+      }
+      shader.vertexShader='varying vec3 viewRayAir;\n'+shader.vertexShader
+        .replace('#include <fog_vertex>', 'viewRayAir=mvPosition.xyz*mat3(viewMatrix);');
+      const grade=m===facades
+        ? 'gl_FragColor.rgb *= mix(vec3(.72,.786,.864),vec3(1.09,.92,.748),smoothstep(.0,18.,viewRayAir.y+cameraPosition.y));'
+        : m===src ? 'gl_FragColor.rgb*=vec3(1.25,1.04,.73);' : '';
+      shader.fragmentShader='varying vec3 viewRayAir;\n'+head+shader.fragmentShader
+        .replace('#include <fog_fragment>','')
+        .replace('#include <colorspace_fragment>',grade+'\n gl_FragColor.rgb=air(gl_FragColor.rgb,viewRayAir);\n#include <colorspace_fragment>');
+    };
+  });
+  if (halo) scene.add(halo);
+  // Reuse the walk and water frames. No continuous render loop while idle.
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let previous=performance.now();
+  return ()=>{
+    if (halo) halo.count=src.count;
+    const now=performance.now();
+    if (!still.matches) shared.secondsAir.value+=Math.min(.10,(now-previous)*.001);
+    previous=now;
+  };
+}
