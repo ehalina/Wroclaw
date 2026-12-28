@@ -39,7 +39,7 @@
 
 | Здание | Зачем нужно |
 |---|---|
-| [Собор Святого Иоанна Крестителя](https://www.wroclaw.pl/dla-mieszkanca/archikatedra-jana-chrzciciela-poznaj-wroclaw) | Главный силуэт, глубина входа, камень и масштаб. В первой пробе подробно оформить портал и видимую часть фасада, остальное передать объёмами |
+| [Собор Святого Иоанна Крестителя](https://www.wroclaw.pl/dla-mieszkanca/archikatedra-jana-chrzciciela-poznaj-wroclaw) | Главный силуэт, глубина входа, камень и масштаб. Первоначальную пробу на портале и части фасада автор расширила до [всего экстерьера с крышами](../../PLAN.md#собор-целиком) |
 | [Костёл св. Эгидия, Plac Katedralny 18](https://zabytek.pl/pl/obiekty/wroclaw-dawny-kosciol-kolegiacki-ob-kosciol-pomocniczy-pw-sw-) | Невысокий сосед. Проверить кирпич, черепицу, арку, вид сбоку и переход между зданиями |
 | [Бывшая канцелярия капитула, Plac Katedralny 17](https://zabytek.pl/pl/obiekty/wroclaw-kancelaria-kapituly-katedralnej) | Третий фасад, если берём три. Ритм окон, штукатурка и карниз покажут, сколько повторно используется на обычной застройке |
 
