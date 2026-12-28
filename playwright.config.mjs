@@ -1,4 +1,10 @@
-import { defineConfig, devices } from '@playwright/test';
+import { existsSync } from 'node:fs';
+import { chromium, defineConfig, devices } from '@playwright/test';
+
+// On macOS the standalone headless shell renders WebGL in software. Use
+// Playwright's full Chromium when installed, so walking tests run on Metal.
+const chrome = process.platform==='darwin' && existsSync(chromium.executablePath())
+  ? {channel:'chromium'} : {};
 
 const port = Number(process.env.E2E_PORT || process.env.PORT || 6173);
 const host = '127.0.0.1';
@@ -28,14 +34,14 @@ export default defineConfig({
     {
       name: 'chromium-desktop',
       use: {
-        ...devices['Desktop Chrome'],
+        ...devices['Desktop Chrome'], ...chrome,
         viewport: { width: 1280, height: 800 }
       }
     },
     {
       name: 'chromium-mobile',
       use: {
-        ...devices['Pixel 5']
+        ...devices['Pixel 5'], ...chrome
       }
     },
     {

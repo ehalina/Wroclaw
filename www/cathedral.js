@@ -1,0 +1,220 @@
+import { softShadow } from './soft-shadow.js';
+import * as THREE from './vendor/three/three.module.js';
+
+// The three local images are albedo. Height and roughness are computed in
+// linear space below. Never substitute the paving texture named "stone".
+export async function cathedralMaps(paths = {
+  brick: './katedra/brick.webp', sandstone: './katedra/stone.webp', copper: './katedra/copper.webp'
+}) {
+  const loader = new THREE.TextureLoader();
+  const maps = {};
+  const results = await Promise.allSettled(Object.entries(paths).map(async ([name,path]) => {
+    const texture = await loader.loadAsync(path);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = texture.wrapT = THREE.MirroredRepeatWrapping;
+    texture.anisotropy = 4;
+    maps[name] = texture;
+  }));
+  if (results.some(result => result.status==='rejected')) {
+    for (const map of Object.values(maps)) map.dispose();
+    return null;
+  }
+  return maps;
+}
+
+const varyings = 'varying vec2 metres; varying vec2 fabric; varying vec3 localSite;\n';
+const base = /* glsl */ `
+  uniform sampler2D brick, sandstone, copper;
+  uniform bool retouch;
+  float fleck(vec2 cell) {
+    vec3 v = fract(cell.xyx * vec3(.1031,.1030,.0973));
+    v += dot(v,v.yzx+33.33);
+    return fract((v.x+v.y)*v.z);
+  }
+  // Fade fine joints below a pixel. Sizes are in units of one repeat.
+  float joint(float x, float halfWidth) {
+    float w = max(.0001,fwidth(x));
+    float d = abs(fract(x+.5)-.5);
+    return (1.-smoothstep(halfWidth-w*.55,halfWidth+w*.55,d)) *
+      min(1.,2.*halfWidth/w);
+  }
+
+  // Material numbers correspond to scripts/island/masonry.py.
+  vec3 surfaceColour(int kind, vec2 st, vec3 grain, out float relief, out float finish) {
+    float dust = grain.g-.44;
+    finish = clamp(.81-dust*.5,.6,1.);
+    relief = .0028*dust;
+    if (kind==1) {
+      // 28 courses, about 95 mm per course, including lime mortar.
+      vec3 fired = texture2D(brick,st/vec2(2.72,2.66)).rgb;
+      float lime = smoothstep(.19,.35,fired.g);
+      relief += .003*(fired.r-.32)-.005*lime;
+      finish += .07*lime;
+      return fired * (1.-lime*.21);
+    }
+    if (kind==7) {
+      vec2 p = vec2(st.x/.173+st.y/.246,st.x/.173-st.y/.246);
+      float lead = max(joint(p.x,.032),joint(p.y,.032));
+      float shard = fleck(floor(p));
+      float closeUp = 1.-smoothstep(.42,1.3,length(fwidth(p)));
+      vec3 glass = mix(vec3(.026,.046,.069),vec3(.11,.18,.22),shard*shard);
+      glass = mix(vec3(.046,.076,.102),glass,closeUp);
+      relief = .004*lead;
+      finish = .19+.27*shard;
+      return glass * (1.-.85*lead);
+    }
+    if (kind==8 || kind==9) {
+      vec3 patina = mix(texture2D(copper,st/5.33).rgb,vec3(.159,.27,.198),.43);
+      float seam = joint(st.x/.535,.032);
+      float fold = joint(st.y/1.82+floor(st.x/.535)*.5,.006);
+      relief = .017*seam+.006*fold+.008*(patina.g-.29);
+      finish = .49+patina.g*.48;
+      return patina * vec3(.71,.81,.94) * (1.-.69*seam-.31*fold);
+    }
+    if (kind==13) {
+      vec2 p = st/vec2(.195,.17);
+      p.x += floor(p.y)*.5;
+      float gap = max(joint(p.x,.04),joint(p.y,.052));
+      relief += .012*(fract(p.y)-gap);
+      return vec3(.45,.115,.045)*(.74+.4*fleck(floor(p))-.39*gap+dust*.61);
+    }
+    if (kind==10) {
+      float ring = texture2D(sandstone,st*vec2(2.1,.24)).g;
+      float board = joint(st.x/.18,.012);
+      float stripe = sin(620.*st.x+16.*ring);
+      relief += .0013*ring-.003*board+.00031*stripe;
+      finish = .55;
+      vec3 oak = vec3(.175,.052,.019)*(.21+1.6*ring+.15*stripe-.31*board);
+      if (localSite.x<2.) {
+        // Carved beads around the six panels of the oak west door.
+        vec2 p = vec2(abs(localSite.z)-.72,mod(localSite.y-.207,1.17)-.585);
+        float box = max(abs(p.x)-.372,abs(p.y)-.332);
+        float angle = atan(p.y,p.x);
+        float rose = length(p)-.175-.04*cos(8.*angle);
+        float cut = min(abs(box),abs(rose));
+        float w = max(.001,fwidth(cut));
+        float bevel = 1.-smoothstep(.007,.013+w,cut);
+        float boss = 1.-smoothstep(.045,.054+fwidth(p.x),length(p));
+        oak *= 1.+.67*bevel-.58*(1.-smoothstep(.013,.029+w,cut+.014));
+        relief += .007*bevel+.009*boss;
+        oak = mix(oak,vec3(.69,.324,.069),boss);
+      }
+      return oak;
+    }
+    if (kind==11 || kind==15) {
+      finish = .32;
+      return vec3(.86,.49,.108)*(1.+dust);
+    }
+    if (kind==16) {
+      finish = .43;
+      return vec3(.235,.143,.065)*(1.+dust);
+    }
+    if (kind==6) return vec3(.032,.024,.021)*(1.+dust);
+    if (kind==12) return vec3(.87,.675,.46)*(1.+dust*.63);
+    if (kind==4 || kind==14) {
+      vec2 p = st/vec2(.92,.394);
+      p.x += .5*floor(p.y);
+      float cut = max(joint(p.x,.006),joint(p.y,.014));
+      relief -= .004*cut;
+      vec3 tone = kind==4 ? vec3(.52,.56,.63) : vec3(.98,1.,1.02);
+      return grain*tone*(.9+.2*fleck(floor(p))-.48*cut);
+    }
+    if (kind==5) return grain*vec3(.36,.33,.32);
+    return grain*(kind==3 ? vec3(1.33,1.44,1.62) : vec3(1.01,1.04,1.12));
+  }
+`;
+
+// Storywalk colour pass. All variation is locked to the building in metres.
+// Use a second scale of the patina to break up large expanses of masonry.
+const paint = /* glsl */ `
+  vec3 painted(vec3 colour, int kind, vec3 site, vec2 st, vec3 grain) {
+    float y = site.y;
+    float u = site.x;
+    float v = abs(site.z);
+    vec2 face = vec2(u+site.z*.91,y);
+    float wash = texture2D(copper,face*.062+vec2(.21,.56)).g;
+    float drip = texture2D(copper,face*vec2(.94,.094)).g;
+    float bloom = smoothstep(.17,.48,wash+.56*(drip-.28));
+    float tide = 1.-smoothstep(.08,1.54,y+1.54*(wash-.3)+2.5*(drip-.29));
+    float fade = smoothstep(1.,27.,y);
+    float marks = .08+.93*(grain.g-.44)+1.14*(drip-.31);
+    if (kind==7) {
+      vec2 panes = vec2(st.x/.173+st.y/.246,st.x/.173-st.y/.246);
+      float cut = fleck(floor(panes));
+      float sparkle = 1.-smoothstep(.3,1.35,length(fwidth(panes)));
+      vec3 jewel = cut>.93 ? vec3(.33,.041,.016) : cut<.074 ? vec3(.026,.104,.34) : colour;
+      vec3 ray = normalize(vViewPosition);
+      float sheen = pow(1.-abs(dot(normalize(vNormal),ray)),3.);
+      colour = mix(colour,jewel,sparkle*.81);
+      colour += vec3(.57,.74,.83)*(.23*sheen+.09*bloom);
+      return colour*(.43+.64*bloom+.51*fade)+vec3(.61,.27,.078)*sparkle*smoothstep(.979,1.,cut);
+    }
+    if (kind==8 || kind==9) {
+      vec3 verdigris = mix(vec3(.5,.52,.56),vec3(1.22,1.29,1.24),bloom);
+      return colour*verdigris*(.92+.19*marks);
+    }
+    // Warm weathering towards the upper brick courses. Lower stone collects
+    // damp grey-green deposits. Keep the carving lighter than the recesses.
+    if (kind==1 || kind==13) {
+      colour *= mix(vec3(.61,.58,.67),vec3(1.34,1.58,1.21),bloom);
+      colour *= vec3(1.01,1.05,1.)*(.8+.56*fade+.21*marks);
+    } else if (kind==12) {
+      colour *= mix(vec3(.78,.51,.49),vec3(1.02,.96,.93),bloom);
+    } else if (kind==10 || kind==6) {
+      colour *= vec3(1.19,.88,.67)*(.7+.5*bloom+.21*marks);
+    } else if (kind!=11 && kind!=15 && kind!=16) {
+      vec3 honey = mix(vec3(.63,.5,.49),vec3(1.22,1.06,.87),bloom);
+      float stain = smoothstep(.37,.47,drip)*(.7+.3*sin(y));
+      colour *= mix(honey,vec3(.5,.71,.64),stain);
+      colour *= (.89+.31*marks)*(kind==3 ? 1.17 : 1.);
+    }
+    // Abrasion at the base and shelter from rain inside the three porches.
+    colour *= mix(vec3(1.),vec3(.52,.55,.49),tide);
+    float west = (1.-smoothstep(2.22,2.9,v))*(1.-smoothstep(5.4,7.77,y))*smoothstep(-2.,1.75,u);
+    float side = (1.-smoothstep(3.9,5.2,abs(u-30.))) * (1.-smoothstep(3.8,5.9,y))
+      * (1.-smoothstep(12.8,site.z<0. ? 16.1 : 14.6,v));
+    colour *= 1.-.51*max(west*(1.-smoothstep(2.,5.,u)),side);
+    return max(vec3(.003),colour);
+  }
+`;
+
+export function cathedralMaterial(maps, retouch) {
+  const material = new THREE.MeshStandardMaterial({side:THREE.DoubleSide});
+  material.customProgramCacheKey = () => 'cathedral';
+  material.onBeforeCompile = shader => {
+    shader.uniforms.retouch = retouch;
+    for (const name of ['brick','sandstone','copper']) shader.uniforms[name] = {value:maps[name]};
+    shader.vertexShader = varyings+'attribute vec2 _masonry;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>', `#include <begin_vertex>
+      fabric = _masonry;
+      metres = uv;
+      vec2 delta = position.xz-vec2(71.85,-28.25);
+      localSite = vec3(dot(delta,vec2(cos(.208),-sin(.208))),position.y-.05,
+        dot(delta,vec2(sin(.208),cos(.208))));`);
+    shader.fragmentShader = varyings+shader.fragmentShader
+      .replace('#include <shadowmap_pars_fragment>',softShadow)
+      .replace('#include <aomap_fragment>',`
+        float openness = clamp(fabric.y,0.,1.);
+        reflectedLight.indirectDiffuse *= retouch ? .22+.8*openness*openness : .41+.59*openness;
+        reflectedLight.indirectSpecular *= openness;
+      `)
+      .replace('void main() {',base+paint+'\nvoid main() {')
+      .replace('#include <color_fragment>',`
+        int kind = int(255.*fabric.x+.5);
+        vec3 grain = texture2D(sandstone,metres/1.83).rgb;
+        float relief, finish;
+        vec3 albedo = surfaceColour(kind,metres,grain,relief,finish);
+        diffuseColor.rgb = retouch ? painted(albedo,kind,localSite,metres,grain) : albedo;
+      `)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(finish,.18,1.);')
+      .replace('#include <normal_fragment_maps>',`
+        // Surface gradient of the relief in metres (Mikkelsen).
+        vec3 dx = -dFdx(vViewPosition), dy = -dFdy(vViewPosition);
+        vec3 r1 = cross(dy,normal), r2 = cross(normal,dx);
+        float det = dot(dx,r1);
+        vec3 gradient = (r1*dFdx(relief)+r2*dFdy(relief))*sign(det)/max(abs(det),1e-8);
+        normal = normalize(normal-clamp(gradient,vec3(-.57),vec3(.57)));
+      `);
+  };
+  return material;
+}

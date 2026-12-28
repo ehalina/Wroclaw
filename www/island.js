@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three/three.module.js';
 import { surfaceMaps, paving, bridgeDeck } from './surfaces.js';
+import { cathedralMaps, cathedralMaterial } from './cathedral.js';
 import { riverSurface } from './water.js';
 import { streetscape } from './streetscape.js';
 import { GLTFLoader } from './vendor/three/loaders/GLTFLoader.js';
@@ -15,9 +16,10 @@ export const views = [
 ];
 
 export async function loadIsland() {
-  const [gltf, maps, map] = await Promise.all([
+  const [gltf, maps, skinMaps, map] = await Promise.all([
     new GLTFLoader().loadAsync('./island.glb'),
     surfaceMaps(),
+    cathedralMaps(),
     fetch('./island.json').then(response => {
       if (!response.ok) throw new Error('Missing island map');
       return response.json();
@@ -26,9 +28,19 @@ export async function loadIsland() {
   const model = gltf.scene;
   const stone = new THREE.MeshLambertMaterial({ vertexColors:true, side:THREE.DoubleSide });
   const surfaces = new Map([['Ground',paving(maps)], ['Bridges',bridgeDeck(maps)]]);
+  const cathedral = model.getObjectByName('Cathedral');
+  const retouch = {value:true};
+  let skin;
+  if (skinMaps && cathedral?.geometry.hasAttribute('_masonry') && cathedral.geometry.hasAttribute('uv')) {
+    Object.assign(maps,skinMaps);
+    skin = cathedralMaterial(skinMaps,retouch);
+    surfaces.set('Cathedral',skin);
+  } else if (skinMaps) {
+    for (const map of Object.values(skinMaps)) map.dispose();
+  }
   model.traverse(mesh => {
     if (!mesh.isMesh) return;
-    mesh.geometry.computeVertexNormals();
+    if (!mesh.geometry.hasAttribute('normal')) mesh.geometry.computeVertexNormals();
     mesh.material.dispose();
     mesh.material = surfaces.get(mesh.name) || stone;
     mesh.castShadow = mesh.name !== 'Ground' && mesh.name !== 'Water';
@@ -38,5 +50,10 @@ export async function loadIsland() {
   });
   const water = riverSurface(model.getObjectByName('Water'));
   const scenery = streetscape(map,maps.leaves,maps.granite);
-  return {model,map,water,scenery,maps};
+  function showSkin(mode) {
+    retouch.value = mode===3;
+    cathedral.material = mode===1 ? stone : skin;
+    water.invalidate();
+  }
+  return {model,map,water,scenery,maps,showSkin:skin && showSkin,skin};
 }

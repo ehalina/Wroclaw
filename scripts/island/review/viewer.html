@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src data:; base-uri 'none'">
+  <title>Katedra · Тумский остров</title>
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; color:#f8eed9; font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+      background:radial-gradient(ellipse at 50% 62%,#7d939a 0,#475f6d 49%,#243946 100%);
+      height:100vh; height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr) auto; overflow:hidden }
+    header,footer { display:flex; align-items:center; justify-content:space-between; gap:15px; padding:22px 3.2vw }
+    header { border-bottom:1px solid #fff2d526 }
+    h1 { margin:0; font:normal 35px/1 Georgia,serif; letter-spacing:-.7px }
+    small { display:block; font-size:10px; text-transform:uppercase; letter-spacing:2.4px; color:#f6cf93; margin-bottom:6px }
+    button, summary { cursor:pointer; font:inherit; touch-action:manipulation; user-select:none }
+    nav { display:flex; align-items:center; justify-content:center; gap:2px; padding:4px; background:#14293580; border-radius:28px }
+    button { border:0; padding:0 15px; height:42px; border-radius:24px; color:inherit; background:none; font-weight:550; white-space:nowrap }
+    button:hover { background:#ffffff19 }
+    button[aria-pressed=true] { background:#fde9c8; color:#1e3642 }
+    kbd { font:12px monospace; opacity:.6; margin-right:6px }
+    main { position:relative; min-height:0 }
+    canvas { width:100%; height:100%; display:block; cursor:grab; touch-action:none }
+    canvas:active { cursor:grabbing }
+    #status { position:absolute; inset:50% 0 auto; text-align:center; pointer-events:none }
+    #views { position:absolute; left:3.2vw; top:50%; transform:translateY(-50%); flex-direction:column; align-items:stretch; background:none; gap:5px }
+    #views button { text-align:left; font-size:13px }
+    #views button[aria-pressed=true] { color:#fff1ce; background:#162d3cc4 }
+    #views button::before { content:""; border-radius:50%; border:1px solid currentColor; display:inline-block; width:6px; height:6px; margin-right:10px; opacity:.65 }
+    #views button[aria-pressed=true]::before { background:#ffd795; opacity:1 }
+    footer { border-top:1px solid #fff2d526; color:#f3f5f2ce; font-size:12px; line-height:1.55 }
+    details { position:relative }
+    details div { position:absolute; bottom:30px; right:0; min-width:min(325px,88vw); padding:18px; background:#172e3bf7; border-radius:12px; white-space:normal }
+    summary { white-space:nowrap }
+    @media(max-width:900px),(max-height:530px) {
+      header,footer { padding:10px 12px; gap:6px } small { display:none } h1 { font-size:25px }
+      kbd { display:none } button { padding:0 11px; font-size:13px }
+      main { display:grid; grid-template-rows:minmax(0,1fr) auto }
+      #views { flex-flow:row wrap; gap:0; position:static; transform:none; padding:0 4px }
+      #views button { padding:0 10px; height:36px } #views button::before { display:none }
+      footer { padding-block:6px; font-size:11px } .extra { display:none }
+    }
+    @media(max-width:550px) {
+      header { flex-direction:column } header nav { width:100% }
+      button { padding-inline:9px; font-size:12px; flex:auto }
+      #views button { padding:0 7px; text-align:center; flex:1 0 30% }
+    }
+  </style>
+  <script type="importmap">/*modules*/</script>
+</head>
+<body>
+  <header>
+    <div><small>Storywalk · Вроцлав</small><h1>Katedra</h1></div>
+    <nav id="modes" aria-label="Сравнить версии">
+      <button><kbd>0</kbd>До правок</button><button><kbd>1</kbd>Модель</button>
+      <button><kbd>2</kbd>Скин</button><button aria-pressed="true"><kbd>3</kbd>Ретушь</button>
+    </nav>
+  </header>
+  <main>
+    <canvas aria-label="Собор Святого Иоанна Крестителя"></canvas>
+    <div id="status">Загружаю модель…</div>
+    <nav id="views" aria-label="Ракурс">
+      <button>Целиком</button><button>Портал</button><button>Север</button>
+      <button>Юг</button><button>Часовни</button><button>Крыши</button>
+    </nav>
+  </main>
+  <footer>
+    <span>Вращайте модель мышью или пальцем.<span class="extra"> Колесо меняет масштаб, правая кнопка сдвигает вид. Дважды нажмите на деталь, чтобы приблизить её.</span></span>
+    <details><summary>Об источниках</summary><div>
+      Город Вроцлав, Тумский остров. Художественная реконструкция Storywalk от 28.12.2026.
+      GUGiK, Wrocław 0264, LoD1 2024 (CC BY 4.0), BDOT10k, NMT, 3D Mesh и LiDAR 20.03.2025,
+      DFT.7201.010.2025. Получены 28.12.2026. По обмерам построена своя упрощённая модель.
+      Фактуры созданы для Storywalk. Three.js © 2010–2026 Three.js Authors, MIT.
+    </div></details>
+  </footer>
+  <script type="module">
+    const data = /*geometry*/;
+    /*controls*/
+  </script>
+  <!--
+/*license*/
+  -->
+</body>
+</html>

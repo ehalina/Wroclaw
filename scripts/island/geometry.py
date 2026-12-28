@@ -5,6 +5,7 @@ import struct
 import numpy as np
 import shapely as geo
 from shapely import Polygon
+from accessibility import accessibility
 
 
 def polygons(shape):
@@ -120,7 +121,7 @@ def export(path, groups):
         binary.extend(bytes(-len(data) % 4))
         acc = dict(bufferView=len(doc['bufferViews'])-1, type=kind, count=len(array),
                    componentType={'f':5126,'B':5121,'I':5125,'H':5123}[array.dtype.char])
-        if kind=='VEC4':
+        if kind=='VEC4' or (kind=='VEC2' and array.dtype.char=='H'):
             acc['normalized'] = True
         if kind=='VEC3':
             acc.update(min=array.min(axis=0).tolist(), max=array.max(axis=0).tolist())
@@ -161,7 +162,9 @@ def export(path, groups):
             a,b,c = np.asarray(mesh.vertices).reshape(-1,3,3)[valid].transpose(1,0,2)
             normals = np.cross(b-a,c-a)
             normals /= np.maximum(np.linalg.norm(normals,axis=1)[:,None],1e-12)
-            keys = np.column_stack((vertices,rgb,normals.round(3).repeat(3,axis=0)))
+            uv = mesh.uv[valid.repeat(3)]
+            masonry = mesh.masonry[valid.repeat(3)]
+            keys = np.column_stack((vertices,masonry,normals.round(3).repeat(3,axis=0),uv.round(4)))
             _,first,indices = np.unique(keys,axis=0,return_index=True,return_inverse=True)
             vertices,rgb = vertices[first],rgb[first]
             primitive['indices'] = attribute(indices.astype('<u2' if len(first)<65536 else '<u4'),'SCALAR')
@@ -170,6 +173,12 @@ def export(path, groups):
         colors = np.column_stack((linear, np.ones(len(linear))))
         primitive['attributes'] = dict(POSITION=attribute(vertices,'VEC3'),
                                        COLOR_0=attribute(np.rint(colors*255).astype('u1'),'VEC4'))
+        if name == 'Cathedral':
+            primitive['attributes']['TEXCOORD_0'] = attribute(uv[first],'VEC2')
+            sky = accessibility(vertices,indices,normals[first//3])
+            # Two normalised 16-bit channels, aligned to a four-byte stride.
+            finish = np.column_stack((masonry[first]*257,np.rint(sky*65535)))
+            primitive['attributes']['_MASONRY'] = attribute(finish.astype('<u2'),'VEC2')
         if hasattr(mesh, 'surface_ids'):
             tags = np.array([mesh.surface_ids.get(c,0) for c in rgb.tolist()], dtype='<f4')
             primitive['attributes']['_SURFACE'] = attribute(tags,'SCALAR')

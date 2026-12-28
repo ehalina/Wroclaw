@@ -1,3 +1,4 @@
+import { softShadow } from './soft-shadow.js';
 import * as THREE from './vendor/three/three.module.js';
 
 // Keep a single draw for the pavement. The GLB index is already grouped by
@@ -157,6 +158,23 @@ const surface = `
       if (gutter) rock *= .48;
       finish = fields.b;
     }
+    // The west threshold steps over the paving. A small part of the
+    // sloping B4 surface rises into the vestibule at the door sill.
+    vec2 delta = site.xz-vec2(71.85,-28.25);
+    vec2 porch = vec2(dot(delta,vec2(cos(.208),-sin(.208))),
+                      abs(dot(delta,vec2(sin(.208),cos(.208)))));
+    if (abs(porch.x+1.5)<3.8 && porch.y<5.4) {
+      float apron = 1.-smoothstep(4.6,5.4,porch.y);
+      float edge = smoothstep(-3.2,-2.62,porch.x);
+      float traffic = (1.-smoothstep(1.7,3.8,porch.y))*smoothstep(-5.3,-4.2,porch.x);
+      rock *= mix(vec3(1.),vec3(.59,.51,.45),edge*apron);
+      rock *= 1.+vec3(.21,.105,.04)*traffic;
+      finish -= .085*traffic;
+      float inside = smoothstep(-1.85,.88,porch.x)*(1.-smoothstep(1.9,2.4,porch.y));
+      rock = mix(rock,vec3(.053,.031,.017),inside);
+      finish = mix(finish,1.,inside);
+      slope *= 1.-inside;
+    }
     diffuseColor.rgb = rock*max(.3,1.+grit*1.72+cloud*.78+.12*wash);
     slope += (mineral.rg-.5)*.81 + (grain.gr-.5)*.57;
     finish = clamp(finish-grit*.21+cloud*.17+smoothstep(5.,23.,depth)*.16,.29,1.);
@@ -173,21 +191,8 @@ function pavingMaterial(maps, bridge) {
       '#include <begin_vertex>', `#include <begin_vertex>
       site = position;
       kind = ${bridge ? '9. - _surface' : '_surface'};`);
-    // Four ordinary depth reads also work on devices without usable hardware
-    // PCF. Interpolate the visibility values, never the depth itself.
-    const shadow = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
-      'shadow = step( shadowCoord.z, depth );',`
-        vec2 texel=shadowCoord.xy*shadowMapSize-.5;
-        vec2 uv0=(floor(texel)+.5)/shadowMapSize;
-        vec2 w=fract(texel);
-        vec4 visibility=step(vec4(shadowCoord.z),vec4(
-          textureLod(shadowMap,uv0,0.).r,
-          textureLod(shadowMap,uv0+vec2(1.,0.)/shadowMapSize,0.).r,
-          textureLod(shadowMap,uv0+vec2(0.,1.)/shadowMapSize,0.).r,
-          textureLod(shadowMap,uv0+1./shadowMapSize,0.).r));
-        shadow=mix(mix(visibility.x,visibility.y,w.x),mix(visibility.z,visibility.w,w.x),w.y);`);
     shader.fragmentShader = varying+relief+shader.fragmentShader
-      .replace('#include <shadowmap_pars_fragment>',shadow)
+      .replace('#include <shadowmap_pars_fragment>',softShadow)
       .replace('#include <color_fragment>','#include <color_fragment>\n'+surface)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor = finish;')
       .replace('#include <normal_fragment_maps>',`

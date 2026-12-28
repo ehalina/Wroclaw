@@ -156,6 +156,20 @@
 | [Вид 61](https://medievalheritage.eu/wp-content/uploads/2017/01/Wroclaw-archikatedra-61.jpg) | [J. Michalew](https://medievalheritage.eu/pl/strona-glowna/zabytki/polska/wroclaw-archikatedra-sw-jana/), дата съёмки и права не уточнены | `5a699d7fd50f5bd934eded0222b975168fa18b8383e1e29ea6657cf35d9e2385` |
 | [Вид 68](https://medievalheritage.eu/wp-content/uploads/2017/01/Wroclaw-archikatedra-68.jpg) | [J. Michalew](https://medievalheritage.eu/pl/strona-glowna/zabytki/polska/wroclaw-archikatedra-sw-jana/), дата съёмки и права не уточнены | `36b4f9fb6d368621c31aeba26ed609d037cb552a924a266c5f804295c4f30c41` |
 
+**K2 · 28.12.2026.** [Собственные фактуры, текстовые запросы и упаковка](../../non_runtime_assets/buildings/2881C5D6-CAA2-CEB0-E053-CC2BA8C034D4/README.md). OpenAI ImageGen, версия K2. Фотографии и панорамы не передавались. Условия проекта Storywalk, отдельная публичная лицензия отсутствует. Оригиналы оставлены вне веб-пакета, файлы WebP — в [www/katedra](../../www/katedra/). Резьба двери, переплёт, рельеф, швы, износ и ретушь рассчитаны в [материале](../../www/cathedral.js). Сторонних наборов текстур нет.
+
+| Имя | SHA-256 исходника PNG | SHA-256 WebP |
+|---|---|---|
+| brick | `2aeec49d17b9bdb3eae7f441d7cb53dc944872044d670dd03e04c3f469ed62ce` | `ca8b8ad65f84b20660685f56c16426c18258dff09feefc17bfc9b1e564818ed1` |
+| stone | `1f90f1723d41d2b88c40566875dbddf0083a4c318ab31754fe62d82e9694aa6d` | `10f5a4ff3aef9f70dde2c6d9194a3b748ba1b38f5b5d96ef00f209d114c403ad` |
+| copper | `01553d662c8a84a297d61ec891e080b51995858d084395622de577e2f5a07c57` | `d25d00c0b74cc3b2519e93cdf7aefaf0f66f819689e41d636f1f4f283b7fe9d4` |
+
+Дополнительные ориентиры освещения S1, Storywalk `0911ec5`, просмотр 28.12.2026. Условия как у временных фасадов. Только визуальное сравнение. Для 11 контрольная сумма есть в таблице экранов.
+
+- [tumski_10.jpg](https://github.com/ehalina/Wroclaw/blob/0911ec5894b399910e0a6d374a264489402134d3/www/media/tumski/tumski_10.jpg) · `4d7ff6425145e10dfc3296d099a5b50a6bf84f7de0b199b63d570f13adf5be50`
+- [tumski_12.jpg](https://github.com/ehalina/Wroclaw/blob/0911ec5894b399910e0a6d374a264489402134d3/www/media/tumski/tumski_12.jpg) · `e4609872a09ced760d0b2ea8bb5e0b2b3d0821ecc1a77b088b8eff8f989a29be`
+- [tumski_13.jpg](https://github.com/ehalina/Wroclaw/blob/0911ec5894b399910e0a6d374a264489402134d3/www/media/tumski/tumski_13.jpg) · `f484d55443dd263bbc43d66762df1e4707bf1c9f2017a1bda067307abb1737a9`
+
 ### Материалы окружения
 
 **28.12.2026 · первая проба.** Улицы, дорожки, вода и участки зелени следуют B3, высоты берутся из B4. Из `OT_OIPR_P` выбраны отметки «drzewo lub grupa drzew», из `OT_OIPR_L` — «rząd drzew». Точки дополнены художественными посадками. [Правила расстановки](../../scripts/island/streetscape.py) задают высоту, размер и интервалы. Бордюры вычислены по осям и ширине улиц. Ограды и фонари смоделированы для проекта. Условия и контрольные суммы геоданных указаны выше, подпись GUGiK доступна на карте.

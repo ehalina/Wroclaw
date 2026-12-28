@@ -1,7 +1,4 @@
 #banks {
-  position: absolute;
-  left: calc(env(safe-area-inset-left, 0px) + var(--edge));
-  top: calc(var(--top) + 52px);
   display: flex;
   align-items: center;
   border-radius: 24px;
@@ -32,7 +29,3 @@
 }
 #banks a { font-size: 13px; text-underline-offset: 3px; }
 #banks a::after { content: '↗'; margin-left: 5px; }
-#view:not([data-state=ready]) ~ #banks { display: none; }
-@media (max-width: 610px) {
-  main:has(#stats:not([hidden])) #banks { display: none; }
-}

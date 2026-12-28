@@ -154,6 +154,7 @@ def houses(source, levels, island, terrain):
                 other.extend(outlines(p,1.3))
             if key=='CAA2':
                 fences.extend(cathedral(model,bottom,lambda x,z: terrain.height(x,z)-base))
+                church.uv, church.masonry = model.uv, model.masonry
             elif key=='C9F4':
                 holy_cross(model,p,bottom)
                 fences.extend([rectangle(-56,-127,58,14,.12),rectangle(-59,-127,14,36,.12)])

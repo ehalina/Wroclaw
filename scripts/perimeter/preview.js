@@ -85,7 +85,7 @@ export function install({scene,camera,model,renderer,visit,views,requestFrame}) 
     link.addEventListener(event,() => { link.href = streetView(camera); });
   }
   panel.append(button,link);
-  document.querySelector('header').after(panel);
+  document.getElementById('view-tools').prepend(panel);
   const credit = document.createElement('p');
   credit.textContent = 'Берега · локальный просмотр. Główny Urząd Geodezji i Kartografii, Geoportal, MGGP Aero, Wrocław. Наклонные ортофото и высоты NMPT от 20.03.2025, получены 28.12.2026. Фасады спроецированы на упрощённые экраны. Привязка приблизительная.';
   document.querySelector('#credits').append(credit);

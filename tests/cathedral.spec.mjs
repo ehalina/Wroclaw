@@ -1,0 +1,79 @@
+import { test, expect } from '@playwright/test';
+
+test('cathedral modes share a view, hide prints and reuse textures offline', async ({page,context},info) => {
+  const loads = [], errors = [];
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname;
+    if (path.startsWith('/katedra/')) loads.push(path);
+  });
+  page.on('pageerror',error => errors.push(error.message));
+  page.on('console',message => {
+    if (message.type()==='error' && /webgl|shader/i.test(message.text())) errors.push(message.text());
+  });
+  await page.goto('/?katedra=north');
+  const buttons = page.locator('#katedra button');
+  const facade = page.locator('#facades');
+  await expect(buttons.nth(2)).toBeVisible({timeout:15000});
+  if (info.project.use.browserName==='chromium') await context.setOffline(true);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator,'clipboard',{
+      value:{ writeText:async text => { window.saved = JSON.parse(text); } }
+    });
+  });
+  // Read both exports in the same measured frame. Leaving the stats panel
+  // open on a software renderer can trigger the adaptive resolution budget.
+  const snapshot = () => page.evaluate(async () => {
+    const toggle = document.querySelector('#toggle');
+    toggle.click();
+    await new Promise(requestAnimationFrame);
+    document.querySelector('#copy-view').click();
+    const view = window.saved;
+    document.querySelector('#copy-stats').click();
+    const { geometries,textures,estimatedTextureBytes } = window.saved;
+    toggle.click();
+    return {view,geometries,textures,estimatedTextureBytes};
+  });
+  const {width,height} = page.viewportSize();
+  const sample = async () => {
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    return page.screenshot({ scale:'css', caret:'initial',clip:{
+      x:Math.floor(width/2)-70,y:Math.floor(height*.6),width:140,height:110
+    }});
+  };
+  const initial = await snapshot();
+  expect(initial.estimatedTextureBytes).toBeGreaterThan(0);
+  expect(initial.view.position.x).toBeCloseTo(90.12530221466437,10);
+  expect(initial.view.direction.y).toBeCloseTo(.4948176678730189,10);
+  const painted = await sample();
+  await facade.click();
+  await expect(facade).toHaveAttribute('aria-pressed','true');
+  if (info.project.use.hasTouch) await buttons.first().tap();
+  else await buttons.first().click();
+  await expect(facade).toHaveAttribute('aria-pressed','false');
+  const model = await sample();
+  await page.keyboard.press('2');
+  await expect(buttons.nth(1)).toHaveAttribute('aria-pressed','true');
+  const base = await sample();
+  expect(base.equals(model)).toBe(false);
+  expect(base.equals(painted)).toBe(false);
+  for (const mode of '3123123') await page.keyboard.press(mode);
+  expect(painted.equals(await sample())).toBe(true);
+  const warm = await snapshot();
+  expect(warm.view).toEqual(initial.view);
+  for (const mode of '123123') await page.keyboard.press(mode);
+  expect(await snapshot()).toEqual(warm);
+  expect(loads.sort()).toEqual(['/katedra/brick.webp','/katedra/copper.webp','/katedra/stone.webp']);
+  expect(errors).toEqual([]);
+});
+
+test('one missing cathedral map leaves the neutral mesh and walking controls', async ({page}) => {
+  await page.route('**/katedra/stone.webp', route => route.abort());
+  await page.goto('/?katedra=portal');
+  await expect(page.locator('#view')).toHaveAttribute('data-state','ready',{timeout:15000});
+  await expect(page.locator('#katedra')).toBeHidden();
+  await page.keyboard.press('2');
+  await page.keyboard.press('KeyF');
+  await expect(page.locator('#facades')).toHaveAttribute('aria-pressed','true');
+  await page.locator('#open-map').click();
+  await expect(page.locator('#island-map')).toBeVisible();
+});

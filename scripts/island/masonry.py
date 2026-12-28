@@ -5,16 +5,16 @@ import shapely as geo
 from shapely import Polygon, box
 from geometry import polygons, radial, rectangle
 
-# Neutral study colours, including dark closures at the backs of openings.
-WALL = 0xD6C8B9
-ASHLAR = 0xE8DECE
-EDGE = 0xFCF4E4
-PLINTH = 0xAA9D91
-REVEAL = 0x867B75
-DEEP = 0x494345
-GLASS = 0x5D646D
-ROOF = 0x858991
-CAP = 0x707C80
+# Material IDs are part of the GLB contract with www/cathedral.js.
+# Keep K1's colours as the untextured fallback for every material.
+WALL, ASHLAR, EDGE, PLINTH, REVEAL, DEEP, GLASS, ROOF, CAP = range(1,10)
+OAK, BRASS, PLASTER, TILE, BLOCK, GOLD, RIB = range(10,17)
+NEUTRAL = {
+    WALL:0xD6C8B9, ASHLAR:0xE8DECE, EDGE:0xFCF4E4, PLINTH:0xAA9D91,
+    REVEAL:0x867B75, DEEP:0x494345, GLASS:0x5D646D, ROOF:0x858991, CAP:0x707C80,
+    OAK:0x867B75, BRASS:0xE8DECE, PLASTER:0xE8DECE, TILE:0x858991,
+    BLOCK:0xE8DECE, GOLD:0xFCF4E4, RIB:0xAA9D91,
+}
 WEST, EAST, NORTH, SOUTH = (-1,0), (1,0), (0,-1), (0,1)
 
 
