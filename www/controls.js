@@ -50,7 +50,7 @@ export function createControls(canvas, camera, walls, requestFrame) {
   canvas.addEventListener('contextmenu', event => event.preventDefault(), options);
   canvas.addEventListener('pointerdown', event => {
     const touch = event.pointerType === 'touch';
-    if (!touch && event.button !== 2) return;
+    if (!touch && event.button !== 0) return;
     const pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
     if (touch && pointer.x < canvas.clientWidth / 2) {
       if (move) return;
@@ -97,7 +97,7 @@ export function createControls(canvas, camera, walls, requestFrame) {
       stick.firstElementChild.style.transform =
         'translate(' + 33 * move.right + 'px,' + -33 * move.forward + 'px)';
     } else if (look?.id === event.pointerId) {
-      if (event.pointerType !== 'touch' && !(event.buttons & 2)) return release(event);
+      if (event.pointerType !== 'touch' && !(event.buttons & 1)) return release(event);
       advance();
       const sensitivity = event.pointerType === 'touch' ? .006 : .004;
       const pitch = camera.rotation.x - (event.clientY - look.y) * sensitivity;
