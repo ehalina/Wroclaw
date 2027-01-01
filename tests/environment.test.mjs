@@ -230,6 +230,14 @@ test('summer linden cards reuse planter positions, keep shadow casters and exclu
   const {group,refresh}=streetscape({...map,decor},new THREE.Texture(),new THREE.Texture(),true,atlas);
   const cards=group.getObjectByName('Linden cards');
   assert.equal(cards.count,street.length);
+  const slots=cards.geometry.attributes.treeSlot;
+  assert.equal(slots.count,street.length);
+  for (const side of [-1,1]) {
+    const row=street.map(([x],i)=>({x,tile:slots.getX(i),side:slots.getY(i)}))
+      .filter(t=>t.side===side).sort((a,b)=>a.x-b.x);
+    assert.equal(new Set(row.map(t=>t.tile)).size,6);
+    row.slice(1).forEach((t,i)=>assert.notEqual(t.tile,row[i].tile));
+  }
   assert.equal(cards.material.map,atlas);
   assert.equal(cards.castShadow,false);
   const matrix=new THREE.Matrix4();

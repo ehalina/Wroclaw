@@ -40,35 +40,58 @@ const cardProjection=`
   vec2 toEye=cameraPosition.xz-instanceMatrix[3].xz;
   float metres=length(toEye);
   cardWeight=${distanceWeight};
-  vec2 front=toEye/max(metres,.001);
+  // Bias the plane toward the avenue. No angle wrap or time-dependent spin.
+  vec2 inward=normalize(vec2(-.17,1.))*treeSlot.y;
+  vec2 front=metres>.001 ? normalize(toEye/metres+.64*inward*cardWeight) : inward;
   vec2 right=vec2(front.y,-front.x);
   vec3 root=instanceMatrix[3].xyz;
   float h=instanceMatrix[1].y;
   float seed=sin(root.x*3.71+root.z);
   float crown=smoothstep(.28,.55,uv.y);
   float relief=crown*(1.-4.*position.x*position.x);
-  float shift=.046*relief*front.y;
+
   vec3 world=root;
   world.y+=h*(uv.y-.025)*1.055;
-  world.xz+=h*(right*(position.x*(.81+.045*seed)*mix(.82,1.,cardWeight)+shift)+front*(.085*relief+.26*(1.-cardWeight)*crown));
+  float span=position.x*(.86+.04*seed)*mix(.82,1.,cardWeight);
+  float depth=.025*relief+.20*(1.-cardWeight)*crown;
+  world.xz+=h*(right*span+front*depth);
   vec4 mvPosition=viewMatrix*vec4(world,1.);
   gl_Position=projectionMatrix*mvPosition;
   if(cardWeight<=0.) gl_Position=vec4(2.,2.,2.,1.);
-  float side=step(-48.4+.17*root.x,root.z);
-  vMapUv.x=.5*(side+mix(.004,.996,vMapUv.x));
+  vec2 tile=vec2(mod(treeSlot.x,3.),1.-floor(treeSlot.x/3.));
+  vMapUv=(tile+vMapUv)/vec2(3.,2.);
 `;
+
+// Assign by street order, independent of culling and the camera position.
+// Opposite rows start half a cycle apart.
+function treeSlots(trees) {
+  const slots=new Float32Array(trees.length*2);
+  const rows=[[],[]];
+  trees.forEach(({matrix},i)=>{
+    const x=matrix.elements[12],z=matrix.elements[14];
+    rows[Number(z> -48.4+.17*x)].push({x,i});
+  });
+  rows.forEach((row,side)=>{
+    row.sort((a,b)=>a.x-b.x).forEach(({i},n)=>{
+      slots[2*i]=(n+3*side)%6;
+      slots[2*i+1]=side ? -1 : 1;
+    });
+  });
+  return new T.InstancedBufferAttribute(slots,2);
+}
 
 export function lindenCards(atlas,trees) {
   const geometry=new T.PlaneGeometry(1,1,6,5);
+  geometry.setAttribute('treeSlot',treeSlots(trees));
   geometry.boundingSphere=new T.Sphere(new T.Vector3(0,.5,0),.85);
   const material=new T.MeshBasicMaterial({map:atlas,alphaTest:.38,transparent:true});
   material.onBeforeCompile=shader=>{
     const head='varying float cardWeight;\n';
-    shader.vertexShader=head+shader.vertexShader.replace('#include <project_vertex>',cardProjection);
+    shader.vertexShader='attribute vec2 treeSlot;\n'+head+shader.vertexShader.replace('#include <project_vertex>',cardProjection);
     shader.fragmentShader=head+shader.fragmentShader.replace('#include <alphatest_fragment>',
       `#include <alphatest_fragment>
        float mask=diffuseColor.g;
-       float edge=.26+.43*abs(fract(vMapUv.x*2.)-.5)+.09*cos(vMapUv.y*14.)+min(.24,mask*3.);
+       float edge=.26+.43*abs(fract(vMapUv.x*3.)-.5)+.09*cos(fract(vMapUv.y*2.)*14.)+min(.24,mask*3.);
        diffuseColor.a=smoothstep(edge-.15,edge+.15,cardWeight);
        if(diffuseColor.a<.01) discard;`);
   };
