@@ -53,7 +53,7 @@ export async function loadIsland() {
   const water = riverSurface(model.getObjectByName('Water'));
   const scenery = streetscape(map,maps.leaves,maps.granite);
   const streetFinish = {value:3};
-  const fronts = skin && lightMode()===5 && katedralna(map,maps,streetFinish);
+  const fronts = skin && lightMode()===5 && katedralna(map,maps,streetFinish,model.getObjectByName('District').geometry);
   if (fronts) model.add(fronts);
   function showSkin(mode) {
     streetFinish.value = mode;

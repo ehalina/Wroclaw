@@ -73,3 +73,19 @@ test('Katedralna elevations follow both street fronts in one reproducible mesh',
     assert.ok(Math.abs(wall.distance-distance)<1);
   }
 });
+
+test('the brick eave steps down from the dormer wing without a leftover District storey', async () => {
+  const { katedralna } = await import('../www/katedralna.js');
+  const map = JSON.parse(readFileSync(new URL('../www/island.json',import.meta.url)));
+  const district = scene.getObjectByName('District').clone();
+  district.geometry = district.geometry.clone();
+  district.material = new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+  const front = katedralna(map,{}, {value:3},district.geometry);
+  function depth(x,y) {
+    const ray = new THREE.Raycaster(new THREE.Vector3(x,y,-44),new THREE.Vector3(0,0,-1));
+    return ray.intersectObjects([front,district])[0].distance;
+  }
+  assert.ok(depth(22,10)>depth(22,6)+1.8);
+  assert.ok(Math.abs(depth(40,10)-depth(40,6))<.5);
+  assert.ok(district.geometry.attributes.normal.array.every(Number.isFinite));
+});
