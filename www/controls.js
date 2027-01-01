@@ -1,6 +1,7 @@
 import { walk } from './walk.js';
 
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight']);
+const touchRunDelayMs = 1500;
 const pitchLimit = 85 * Math.PI / 180;
 
 export function createControls(canvas, camera, walls, requestFrame) {
@@ -24,6 +25,11 @@ export function createControls(canvas, camera, walls, requestFrame) {
     if (right || forward) {
       const run = held.has('ShiftLeft') || held.has('ShiftRight') || move?.run;
       walk(camera.position, camera.rotation.y, right, forward, (now - previous) / 1000, walls, run);
+    }
+    // A held stick keeps rendering even when the finger stops moving.
+    if (move && !move.run && now >= move.runAt) {
+      move.run = true;
+      stick.classList.add('running');
     }
     previous = now;
     return Boolean(right || forward);
@@ -55,7 +61,7 @@ export function createControls(canvas, camera, walls, requestFrame) {
     if (touch && pointer.x < canvas.clientWidth / 2) {
       if (move) return;
       advance();
-      move = { ...pointer, right: 0, forward: 0 };
+      move = { ...pointer, right: 0, forward: 0, run: false, runAt: Infinity };
       stick.style.left = pointer.x + 'px';
       stick.style.top = pointer.y + 'px';
       stick.firstElementChild.style.transform = '';
@@ -89,8 +95,13 @@ export function createControls(canvas, camera, walls, requestFrame) {
       advance();
       const x = event.clientX - move.x, y = event.clientY - move.y;
       const length = Math.hypot(x, y);
-      move.run = length > (move.run ? 61 : 75);
-      stick.classList.toggle('running', move.run);
+      if (length <= (move.run ? 61 : 75)) {
+        move.runAt = Infinity;
+        move.run = false;
+        stick.classList.remove('running');
+      } else if (move.runAt === Infinity) {
+        move.runAt = previous + touchRunDelayMs;
+      }
       const scale = Math.max(0, Math.min(1, (length - 4) / 38)) / (length || 1);
       move.right = x * scale;
       move.forward = -y * scale;
