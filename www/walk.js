@@ -1,3 +1,5 @@
+import { terraceOutline } from './terraces.js';
+
 // Each pair of consecutive points describes one invisible vertical wall.
 // The moving camera only needs its horizontal trace, never the GLB triangles.
 const clearance = .8;
@@ -10,7 +12,8 @@ export function islandWalls({barriers,decor}) {
   for (const [x,z,height,box] of decor.trees) {
     posts.push([x,z,box ? 1.06 : .26+.031*height]);
   }
-  return createWalls([...barriers,...decor.railing,...decor.fence,...decor.hedges],posts);
+  const decks=(decor.terraces ?? []).map(terraceOutline);
+  return createWalls([...barriers,...decks,...decor.railing,...decor.fence,...decor.hedges],posts);
 }
 
 export function createWalls(rings, posts=[]) {

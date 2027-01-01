@@ -119,5 +119,7 @@ def scenery(data, island, houses, streets, foot, park, woods, water, bridges, la
     reeds = paths(ponds.buffer(.34,quad_segs=2).boundary.intersection(grassy).simplify(.08), .7)
     print('street trees',sum(t[3] for t in trees),'all trees',len(trees),'distant',len(far),
           'lamps',len(light),'fences',len(fence),'river railings',len(railing))
-    return dict(lindens=avenue(),curbs=curbs,railing=railing,fence=fence,hedges=hedges,lamps=light,
+    # Cafe decks on the southern kerb. Local x, z, angle along the road.
+    terraces = [[-61.7, -63.7, .46666], [-47.7, -57.93, .37428]]
+    return dict(terraces=terraces,lindens=avenue(),curbs=curbs,railing=railing,fence=fence,hedges=hedges,lamps=light,
                 trees=trees,far=far,reeds=reeds)

@@ -1,3 +1,4 @@
+import { cafeTerraces } from './terraces.js';
 import { lantern, lampMetal, lampPanes } from './lantern.js';
 import { fallenLeaves } from './fallen-leaves.js';
 import { oakBox, grassPatches } from './planters.js';
@@ -248,6 +249,7 @@ export function streetscape({decor,terrain}, leaves, granite, summer=false, atla
     };
     updates.push(select);
   }
+  if(decor.terraces?.length) cafeTerraces(decor.terraces,terrain,assembly,batch,oak,leaves);
   function streetPosition([x,z]) {
     return new THREE.Matrix4().setPosition(x,groundHeight(terrain,x,z),z);
   }

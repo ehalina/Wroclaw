@@ -358,3 +358,27 @@ test('gas lanterns keep the burner inside the same glass cage at both levels of 
     assert.ok(burner>0);
   }
 });
+
+test('two cafe decks share geometry and stop a sprint without blocking the gap',()=>{
+  const walls=islandWalls(map);
+  const {group,refresh}=streetscape(map,new THREE.Texture(),new THREE.Texture());
+  const locations=map.decor.terraces;
+  assert.equal(locations.length,2);
+  refresh(-58,-65);
+  for(const name of ['Cafe terraces','Cafe gardens','Cafe lights']){
+    const mesh=group.getObjectByName(name);
+    assert.equal(mesh.count,2);
+    assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
+  }
+  for(const [x,z,a] of locations){
+    const c=Math.cos(a),s=Math.sin(a);
+    const p={x:x+3*s,z:z-3*c};
+    walk(p,-a-Math.PI,0,1,.1,walls,true);
+    assert.ok(Math.abs((p.x-x)*s-(p.z-z)*c-2.07)<.01);
+  }
+  const gap={x:-54.7,z:-60.82};
+  walk(gap,0,0,0,.1,walls);
+  assert.deepEqual(gap,{x:-54.7,z:-60.82});
+  refresh(155,113);
+  assert.equal(group.getObjectByName('Cafe terraces').count,0);
+});
