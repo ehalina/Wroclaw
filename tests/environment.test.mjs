@@ -192,3 +192,17 @@ test('only nearby water reflects the scene, reusing a still view until invalidat
   }
   water.dispose();
 });
+
+test('summer tubs clear lamps and leave a continuous run along Katedralna', () => {
+  const {trees,lindens,lamps}=map.decor;
+  assert.equal(lindens.length,8);
+  const decor={...map.decor,trees:[...trees,...lindens]};
+  const walls=islandWalls({...map,decor});
+  for(const [x,z] of lindens){
+    assert.ok(lamps.every(([u,v])=>Math.hypot(u-x,v-z)>2.7));
+    assert.ok(walls(x,z).some(w=>w.x===x && w.z===z && w.radius===1.06));
+  }
+  const point={x:0,z:-48.41};
+  for(let i=0;i<20;i++) walk(point,-Math.atan(.17),1,0,.1,walls,true);
+  assert.ok(point.x>51 && Math.abs(point.z+48.41-.17*point.x)<.01);
+});

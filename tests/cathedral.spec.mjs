@@ -80,7 +80,7 @@ test('one missing cathedral map leaves the neutral mesh and walking controls', a
   await expect(page.locator('#island-map')).toBeVisible();
 });
 
-test('autumn opens the west towers at the supplied angle and preserves the previous light', async ({page}) => {
+test('linden light preserves the west view and offers the autumn comparison', async ({page}) => {
   await page.emulateMedia({reducedMotion:'reduce'});
   const view = async suffix => {
     await page.goto('/?katedra=autumn'+suffix);
@@ -103,6 +103,7 @@ test('autumn opens the west towers at the supplied angle and preserves the previ
   expect(pose.direction.x).toBeCloseTo(.8020573396864625,10);
   expect(pose.direction.y).toBeCloseTo(.583372656569034,10);
   expect(pose.direction.z).toBeCloseTo(.1279858094581683,10);
-  expect(morning.equals(await view('&m=5'))).toBe(true);
+  expect(morning.equals(await view('&m=6'))).toBe(true);
+  expect(morning.equals(await view('&m=5'))).toBe(false);
   expect(morning.equals(await view('&m=4'))).toBe(false);
 });

@@ -51,9 +51,12 @@ export async function loadIsland() {
     if (!mesh.castShadow) mesh.renderOrder = 1;
   });
   const water = riverSurface(model.getObjectByName('Water'));
-  const scenery = streetscape(map,maps.leaves,maps.granite);
+  const mode=lightMode();
+  // Use the same positions for rendering and the collision grid.
+  if(mode===6 && map.decor.lindens) map.decor.trees.push(...map.decor.lindens);
+  const scenery = streetscape(map,maps.leaves,maps.granite,mode===6);
   const streetFinish = {value:3};
-  const fronts = skin && lightMode()===5 && katedralna(map,maps,streetFinish,model.getObjectByName('District').geometry);
+  const fronts = skin && mode>=5 && katedralna(map,maps,streetFinish,model.getObjectByName('District').geometry,mode===6);
   if (fronts) model.add(fronts);
   function showSkin(mode) {
     streetFinish.value = mode;

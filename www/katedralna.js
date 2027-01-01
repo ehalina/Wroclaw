@@ -11,7 +11,7 @@ const fronts = [
   ['2881C5D6-75DA-CEB0-E053-CC2BA8C034D4',[-13.13,.69],11.41,0xb47d63]
 ];
 
-export function katedralna(map,maps,finish,district) {
+export function katedralna(map,maps,finish,district,summer=false) {
   const positions=[], colours=[], indices=[], coords=[];
   let seed=9182;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
@@ -150,6 +150,7 @@ export function katedralna(map,maps,finish,district) {
         wing(5,15,7.62,2,true);
         wing(15,count,11.12,3,false);
       }else wing(0,count,top,3,!north || start===-12.37);
+      if(summer) continue;
       const leaves=[0xd1701b,0xffbb27,0xa54a11,0xe39c18,0x99912b];
       for(let i=0;i<length*14;i++){
         const u=random()*length,d=.48+random()**2*6.8;
@@ -213,12 +214,36 @@ export function katedralna(map,maps,finish,district) {
           float chip=1.-smoothstep(.241,.269,wear);
           diffuseColor.rgb=mix(diffuseColor.rgb*(.43+1.6*wear),texture2D(clay,st/2.7).rgb,chip);
         }
+        #ifdef LINDENS
+          if(kind>4.5 && kind<5.5){
+            // A muted, lime-pointed brick with darker weathered patches.
+            float mortar=smoothstep(.17,.34,texture2D(clay,st/2.7).g);
+            diffuseColor.rgb=mix(diffuseColor.rgb*vec3(.79,1.02,1.23),
+              vec3(.32,.259,.196),mortar*.42)*(.64+1.12*patchiness);
+          }else if(kind>5.5 && kind<6.5){
+            diffuseColor.rgb*=vec3(1.26,1.32,1.44)*(.47+1.52*grain);
+          }else if(kind>2.5 && kind<3.5){
+            vec3 eye=normalize(cameraPosition-wallPoint);
+            float light=smoothstep(.02,.49,-eye.y+.21*eye.x+.13*patchiness);
+            float curtain=.55+.19*cos(18.*st.x+rain*4.);
+            diffuseColor.rgb=mix(diffuseColor.rgb*curtain,vec3(.89,.82,.67),
+              light*(.33+.57*grain));
+          }else if(kind<1.5 || kind>6.5){
+            diffuseColor.rgb*=vec3(.96,1.04,1.08)*(.72+.7*grain);
+          }
+        #endif
         if(streetFinish==1) diffuseColor.rgb=vec3(.58,.51,.42);
         if(streetFinish==2) diffuseColor.rgb=plain*(.63+grain);
         // Warm reflected light from the street, broken by foliage and reveals.
         float pool=.5+.5*sin(wallPoint.x*.67+st.y*.82+3.*patchiness);
         float fill=.22+.78*smoothstep(.27,.96,pool+.55*(rain-.31));
         if(streetFinish==3) diffuseColor.rgb*=mix(vec3(.71,.64,.58),vec3(1.69,1.54,1.27),fill);
+        #ifdef LINDENS
+          // The north side faces the opening towards the square.
+          float northSide=1.-smoothstep(-52.,-44.,wallPoint.z-.16*wallPoint.x);
+          float openSky=smoothstep(.8,6.6,st.y);
+          if(streetFinish==3) diffuseColor.rgb*=mix(.81,1.35+.64*openSky,northSide);
+        #endif
         if(kind<.5) diffuseColor.rgb*=.92;
         if(kind>2.5 && kind<3.5) diffuseColor.rgb*=1.38;
       `);

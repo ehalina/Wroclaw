@@ -34,6 +34,9 @@ const common=`
     #ifdef AUTUMN
       return mix(vec3(.34,.455,.54),vec3(.94,.692,.46),toward);
     #endif
+    #ifdef LINDENS
+      return mix(vec3(.48,.52,.57),vec3(.95,.86,.72),toward);
+    #endif
     vec3 clear = mix(vec3(.38,.487,.58),vec3(.69,.708,.65),toward);
     vec3 old = mix(vec3(.204,.35,.404),vec3(.48,.56,.52),toward);
     return mix(clear,old,uncanny);
@@ -95,6 +98,15 @@ const fog=`
       base*=mix(vec3(.87,.86,.86),vec3(1.),smoothstep(.0,22.,world.y));
       scatter*=.18+.59*smoothstep(42.,130.,dist);
     #endif
+    #ifdef LINDENS
+      // Only distant surfaces catch the bright veil behind the avenue.
+      float backlight=smoothstep(.70,.995,dotSun);
+      depth=span*(.00061+.00064*crest+.003*aboveWater);
+      band*=.076;
+      scatter=vec3(1.,.844,.58)*backlight*backlight*smoothstep(23.,104.,dist)*.092;
+      base=mix(base,vec3(dot(base,vec3(.299,.587,.114))),.24);
+      base*=mix(vec3(.68,.72,.76),vec3(1.03,1.,.96),smoothstep(.0,.47,max(base.r,base.g)));
+    #endif
     float trans=exp2(-depth-band-.0035*max(0.,span-115.));
     // Air is applied in linear colour before the original sRGB transform.
     base /= 1.+max(vec3(0.),base-.49)*(.42+.47*smoothstep(12.,112.,dist));
@@ -143,6 +155,15 @@ const skyFS=common+`
       colour+=vec3(1.,.93,.77)*smoothstep(.99966,.99988,sunCos)*(1.-veil*.8);
     #else
       colour+=gold*exp2(21.*(sunCos-1.))*.54;
+    #endif
+    #ifdef LINDENS
+      float billow=smoothstep(.39,.55,density);
+      vec3 overcast=mix(vec3(.91,.859,.785),vec3(.42,.434,.485),smoothstep(.52,.72,density));
+      vec3 clearSky=mix(h,vec3(.315,.387,.498),smoothstep(.08,.98,alt));
+      colour=mix(clearSky,overcast,billow)+vec3(1.,.91,.73)*(.64*flare+.21*s);
+      // Roll off the bright opening before sRGB clipping erases its warmth.
+      vec3 ivory=vec3(1.,.912,.791);
+      colour=mix(colour,min(colour,ivory),smoothstep(.42,.79,s));
     #endif
     gl_FragColor=vec4(colour,1.);
     #include <colorspace_fragment>
@@ -196,20 +217,31 @@ function glows(geometrySource,uniforms,defines) {
 
 export function lightMode() {
   const variant = Number(new URLSearchParams(location.search).get('m'));
-  return [1,2,3,4,5].includes(variant) ? variant : 5;
+  return [1,2,3,4,5,6].includes(variant) ? variant : 6;
 }
 
 export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facades}) {
   const mode = lightMode();
   if (mode === 1) return () => {};
   const autumn = mode === 5;
-  const defines = autumn ? {AUTUMN:1} : {};
+  const summer = mode === 6;
+  const defines = summer ? {LINDENS:1} : autumn ? {AUTUMN:1} : {};
   const odd = mode === 4;
   const src=scene.getObjectByName('Lantern glass');
   const originals=new Set();
   const waves=model.getObjectByName('Water');
   const hemi=scene.children.find(m=>m.isHemisphereLight);
-  if (autumn) {
+  if (summer) {
+    sunVector.set(502,204,348);
+    sunlight.color.setHex(0xffe6bc);
+    sunlight.intensity=5.8;
+    bounce.position.set(-5,1.4,-3);
+    bounce.color.setHex(0xffecd4);
+    bounce.intensity=.74;
+    hemi.color.setHex(0xb9c8df);
+    hemi.groundColor.setHex(0xae9785);
+    hemi.intensity=.86;
+  } else if (autumn) {
     sunVector.set(502,195,344);
     sunlight.color.setHex(0xffbf73);
     sunlight.intensity=6.2;
@@ -237,7 +269,7 @@ export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facad
     eastSun:{value:sunVector.clone().normalize()}, secondsAir:{value:0},
     weather:{value:maps.weather}, uncanny:{value:odd ? 1 : 0}
   };
-  const halo=mode>2 ? glows(src,shared,defines) : null;
+  const halo=mode>2 && !summer ? glows(src,shared,defines) : null;
   sky.material.dispose();
   sky.material=new T.ShaderMaterial({
     defines,uniforms:shared,side:T.BackSide,depthWrite:false,
@@ -249,7 +281,7 @@ export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facad
     const mat=m.material;
     if(originals.has(mat))return;
     originals.add(mat);
-    if (autumn) mat.defines={...mat.defines,...defines};
+    if (autumn || summer) mat.defines={...mat.defines,...defines};
     const prev=mat.onBeforeCompile;
     const originalKey=mat.customProgramCacheKey();
     mat.customProgramCacheKey=()=>originalKey+'|air'+mode;

@@ -104,15 +104,16 @@ function trunk() {
   return m.finish();
 }
 
-function crown(loose) {
+function crown(loose,round=false) {
   // A 3D whorl of leaf sprays around the branches, including the underside.
   // They keep their orientation as the walker goes around or beneath the tree.
   const m=assembly();
-  for (let i=0;i<32;i++) {
-    const a = i*2.4, y = i/31;
-    const d = loose ? .237*Math.sqrt(1-y*y)+.045*Math.cos(i*5.2) : .163*Math.sqrt(1-(2*y-1)**2);
-    const w = (loose ? .291 : .238)+.051*Math.sin(i*13.2);
-    const height=loose ? .495+.4*y+.049*Math.sin(i*5.7) : .53+.35*y;
+  const sprays=round?96:32;
+  for (let i=0;i<sprays;i++) {
+    const a = i*2.4, y = i/(sprays-1);
+    const d = round ? .287*Math.sqrt(1-(2*y-1)**2)+.034*Math.cos(5*a) : loose ? .237*Math.sqrt(1-y*y)+.045*Math.cos(i*5.2) : .163*Math.sqrt(1-(2*y-1)**2);
+    const w = (round ? .23 : loose ? .291 : .238)+.051*Math.sin(i*13.2);
+    const height=round ? .44+.465*y+.027*Math.sin(3*a) : loose ? .495+.4*y+.049*Math.sin(i*5.7) : .53+.35*y;
     const g = new THREE.PlaneGeometry(w,w*.98,2,2);
     // Curve each spray so the silhouette still reads from the side.
     g.attributes.position.setZ(4,w*.23);
@@ -124,8 +125,18 @@ function crown(loose) {
   return m.finish();
 }
 
-function planter() {
+function planter(summer) {
   const m=assembly();
+  if(summer){
+    m.box(0,.09,0,1.72,.29,1.41,0x443423);
+    for(const y of [.04,.18,.28])m.box(0,y,0,1.76,.036,1.45,0x836748);
+    for(let i=0;i<32;i++){
+      const a=i*2.4,r=.52+.36*Math.cos(i*7.2);
+      m.add(new THREE.IcosahedronGeometry(.15).translate(.77*r*Math.sin(a),.31,.64*r*Math.cos(a)),
+        i%2?0x566229:0x384323);
+    }
+    return m.finish();
+  }
   m.box(0,.075,0,1.66,.25,1.36,0x685044);
   m.box(0,.198,0,1.74,.07,1.44,0xa48e6e);
   m.box(0,.242,0,1.58,.04,1.27,0x4f4f29);
@@ -203,6 +214,9 @@ function glassMaterial() {
         float flame = 1.-smoothstep(.0,.32,abs(pane.y-3.49));
         diffuseColor.rgb = mix(vec3(.63,.35,.13),vec3(1.,.89,.59),flame);
         diffuseColor.a = .58+.33*flame;
+        #ifdef LINDENS
+          diffuseColor=vec4(.22,.234,.226,.44);
+        #endif
       `);
   };
   return mat;
@@ -216,7 +230,7 @@ function contactShadow() {
   return disc;
 }
 
-export function streetscape({decor,terrain}, leaves, granite) {
+export function streetscape({decor,terrain}, leaves, granite, summer=false) {
   const group = new THREE.Group();
   const solid = new THREE.MeshLambertMaterial({vertexColors:true});
   const foliage = new THREE.MeshLambertMaterial({
@@ -225,6 +239,10 @@ export function streetscape({decor,terrain}, leaves, granite) {
   foliage.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
+      #ifdef LINDENS
+        float light=smoothstep(.006,.176,diffuseColor.g);
+        diffuseColor.rgb=diffuseColor.g*mix(vec3(.27,.46,.15),vec3(.91,1.13,.37),light);
+      #endif
       #ifdef AUTUMN
         float pigment=diffuseColor.g;
         float amber=smoothstep(.04,.26,pigment);
@@ -309,11 +327,11 @@ export function streetscape({decor,terrain}, leaves, granite) {
   const trees=[...decor.trees,...decor.far.map(([x,z,h,y])=>[x,z,h,0,y])].map(([x,z,h,street,y],i)=>{
     const base=y ?? groundHeight(terrain,x,z);
     if (street) boxes.push({matrix:new THREE.Matrix4().makeRotationY(x<70?-.17:.15).setPosition(x,base,z)});
-    const width=h*(street ? .82:1+.29*Math.sin(i*2.7));
+    const width=h*(street ? (summer ? .94:.82):1+.29*Math.sin(i*2.7));
     const matrix=new THREE.Matrix4().makeRotationY(i*2.4).scale(vector(width,h,width*.90)).setPosition(x,base,z);
     return {matrix,street,color:new THREE.Color(palette[i%palette.length])};
   });
-  batch('Flower boxes',planter(),solid,boxes,78);
+  batch('Flower boxes',planter(summer),solid,boxes,78);
   const bark=new THREE.MeshLambertMaterial({vertexColors:true});
   bark.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 wood;\n'+shader.vertexShader.replace(
@@ -326,7 +344,7 @@ export function streetscape({decor,terrain}, leaves, granite) {
   };
   const detail = 94;
   batch('Trunks',trunk(),bark,trees,detail);
-  batch('Lindens',crown(false),foliage,trees.filter(t=>t.street),detail);
+  batch('Lindens',crown(false,summer),foliage,trees.filter(t=>t.street),detail);
   batch('Foliage',crown(true),foliage,trees.filter(t=>!t.street),detail);
 
   // The farther rows need just a trunk and a pair of crossed crowns.
