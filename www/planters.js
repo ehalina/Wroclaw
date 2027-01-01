@@ -2,7 +2,7 @@ import * as T from './vendor/three/three.module.js';
 
 // Mill the long edges of a rail, then cut a different strip of the oak
 // texture for each board. Local +X follows the grain before assembly.
-function plank(length,height,depth,offset) {
+export function plank(length,height,depth,offset) {
   const b=.006, h=height/2, d=depth/2;
   const section=new T.Shape();
   section.moveTo(-d+b,-h);

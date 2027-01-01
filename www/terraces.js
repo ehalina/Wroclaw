@@ -1,3 +1,4 @@
+import { plank } from './planters.js';
 import * as T from './vendor/three/three.module.js';
 import { softShadow } from './soft-shadow.js';
 import { groundHeight } from './terrain.js';
@@ -84,17 +85,33 @@ export function cafeTerraces(locations,terrain,assembly,batch,oak,leaves){
       plants.add(sprig,new T.Color().setHSL(.195+random()*.076,.45,.37+random()*.28));
     }
   }
-  function planter(x,z,tree){
-    const pot=new T.CylinderGeometry(.268,.195,.46,10);
-    add(pot.translate(x,.27,z),iron);
-    for(const [y,r] of [[.072,.207],[.423,.264],[.498,.276]]){
-      add(new T.TorusGeometry(r,.018,4,12).rotateX(Math.PI/2).translate(x,y,z),bronze);
+  // Long planters on the railings, with a timber cap and a shadow
+  // gap between the upright slats. Turn the grain with each slat.
+  function planterBox(x,z,width,depth){
+    box(x,.22,z,width-.065,.44,depth-.065,0x1d1714);
+    for(const end of [false,true]){
+      const span=end ? depth-.064 : width;
+      const offset=((end ? width : depth)-.032)/2;
+      const count=Math.round(span/.143);
+      for(const sign of [-1,1]){
+        const place=(u,h)=>[x+(end ? sign*offset:u),h,z+(end ? u:sign*offset)];
+        for(let i=0;i<count;i++){
+          const u=span*((i+.5)/count-.5);
+          board(...place(u,.255),.414,span/count-.003,.032,end,true);
+        }
+        for(const y of [.052,.47]){
+          board(...place(0,y),span+(end ? .004:.046),.064,.068,end);
+          for(const dir of [-1,1]){
+            const [px,,pz]=place(dir*(span/2-.055),y);
+            const axis=end ? v(sign,0,0):v(0,0,sign);
+            const start=v(px,y,pz).addScaledVector(axis,.033);
+            add(new T.IcosahedronGeometry(.009).translate(start.x,start.y,start.z),0x6a6255);
+          }
+        }
+      }
     }
-    for(let i=0;i<8;i++){
-      const a=i*Math.PI/4;
-      add(new T.TorusGeometry(.081,.011,4,10).scale(.77,1.67,1)
-        .rotateX(-.15).translate(0,.248,.239).rotateY(a).translate(x,0,z),0x665342);
-    }
+  }
+  function planting(x,z,tree){
     shrub(x,.65,z,.39);
     if(tree){
       bar(v(x,.49,z),v(x+.07,1.69,z),.053,0x563320,.023);
@@ -110,10 +127,33 @@ export function cafeTerraces(locations,terrain,assembly,batch,oak,leaves){
       }
     }
   }
-  box(0,-.214,0,8,.39,side*2,0x462e23);
-  for(let i=0;i<16;i++) box(0,-.022,(i-7.5)*.158,8,.046,.152,i%3 ? 0x91542b:0xab693c);
+  // Split the eight metre runs at staggered butt joints. Each piece
+  // samples its own strip, always inside the clamped oak image.
+  let piece=0;
+  function board(x,y,z,length,h,d,end=false,upright=false){
+    const g=plank(length,h,d,(piece++*.618034)%1);
+    const uv=g.attributes.uv;
+    for(let i=0;i<uv.count;i++){
+      // Reserve [2,3] in U to identify planks in the shared material.
+      uv.setX(i,2.5+(uv.getX(i)-.5)*Math.min(.55,1.72/length));
+    }
+    if(upright) g.rotateZ(Math.PI/2);
+    if(end) g.rotateY(Math.PI/2);
+    add(g.translate(x,y,z),[0xe5d3c4,0xffeee0,0xceb9a4,0xf4ddc6][piece%4]);
+  }
+  box(0,-.23,0,7.98,.36,2.48,0x281d18);
+  for(let i=0;i<16;i++){
+    const split=-1.42+.41*(i*3%8);
+    const z=(i-7.5)*.158;
+    board(split/2-2,-.022,z,half+split-.006,.046,.152);
+    board(split/2+2,-.022,z,half-split-.006,.046,.152);
+  }
   for(const sign of [-1,1]){
-    for(let i=0;i<3;i++) box(0,-.06-i*.111,side*sign,8,.103,.042,0x76452b);
+    for(let i=0;i<4;i++){
+      const y=-.058-i*.112;
+      board(0,y,side*sign,8,.106,.042);
+      board(sign*4.021,y,0,2.58,.106,.042,true);
+    }
     for(const x of [-3.88,0,3.88]){
       const z=sign*1.18;
       bar(v(x,0,z),v(x,2.4,z),.033,iron);
@@ -125,11 +165,11 @@ export function cafeTerraces(locations,terrain,assembly,batch,oak,leaves){
       }
     }
     box(0,2.39,sign*1.18,7.88,.054,.051,iron);
-    for(const x of [-2.4,2.4]){
-      planter(x,sign*.994,false);
-      planter(x+.57,sign*.994,false);
-    }
-    for(const z of [-.94,0,.94]) planter(sign*3.59,z,z!==0);
+    const center=sign*2.37;
+    planterBox(center,-.986,1.29,.49);
+    for(const dx of [-.33,.33]) planting(center+dx,-.986,false);
+    planterBox(sign*3.615,0,.446,2.24);
+    for(const z of [-.84,0,.84]) planting(sign*3.615,z,z!==0);
     for(const z of [-.52,.52]) shrub(sign*3.62,.76,z,.4);
     for(const h of [.22,.88]) box(sign*3.935,h,0,.045,.045,2.38,iron);
     for(let j=0;j<13;j++) box(sign*3.935,.55,(j-6)*.19,.02,.66,.02,iron);
@@ -142,8 +182,8 @@ export function cafeTerraces(locations,terrain,assembly,batch,oak,leaves){
   for(const y of [.15,.89]) box(0,y,1.215,7.86,.043,.039,iron);
   for(let j=0;j<39;j++) box((j-19)*.2,.52,1.215,.018,.74,.018,iron);
   for(const x of [-1.15,1.15]){
-    box(x,.218,1.035,1.54,.425,.36,0x563325);
-    box(x,.433,1.035,1.58,.043,.4,bronze);
+    planterBox(x*1.63,1.008,2.88,.335);
+    for(const dx of [.99,1.49,1.94]) planting(x+Math.sign(x)*dx,1.03,false);
     for(let i=0;i<6;i++) shrub(x-.65+.26*i,.66+.24*random(),1.04,.39);
     for(const dir of [-1,1]){
       const root=x+.55*dir;
@@ -180,28 +220,55 @@ export function cafeTerraces(locations,terrain,assembly,batch,oak,leaves){
       }
     }
   }
-  // Fascia boards cover the cut ends of the deck.
-  for(const sign of [-1,1]) for(let j=0;j<4;j++)
-    box(sign*4.014,-.053-j*.105,0,.032,.099,2.56,j%2 ? 0x78492d:0x98633e);
+  // Ivy overhangs the upper rails in irregular strands.
+  for(const sign of [-1,1]){
+    for(let i=0;i<8;i++){
+      const length=2+Math.floor(random()*5);
+      const x=sign*2.37+(random()-.5)*1.13;
+      const z=(random()-.5)*2.;
+      for(let j=0;j<length;j++){
+        const y=.58-j*.078;
+        const r=.123-j*.01;
+        shrub(x+.048*Math.sin(j),y,-1.27,r);
+        shrub(sign*3.88,y,z+.04*Math.cos(j),r);
+      }
+    }
+  }
   const main=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide});
   main.onBeforeCompile=shader=>{
-    const head='varying vec3 cafe;\n';
+    const head='varying vec3 cafe; varying vec2 boardUV;\n';
     shader.vertexShader=head+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\ncafe=position;');
+      '#include <begin_vertex>\ncafe=position; boardUV=uv;');
     if(oak) shader.uniforms.deckWood={value:oak};
     shader.fragmentShader=head+(oak ? 'uniform sampler2D deckWood;\n#define DECK_WOOD\n':'')+shader.fragmentShader
       .replace('#include <shadowmap_pars_fragment>',softShadow)
       .replace('#include <color_fragment>',`
       #include <color_fragment>
       vec3 local=cafe-vec3(0.,.32,0.);
-      #ifdef DECK_WOOD
-        if(local.y<.006 || (abs(local.y-.772)<.016 && abs(local.z)<.42)){
-          float along=abs(local.x)>4. ? local.z : local.x;
-          vec2 uv=vec2(.39*along,local.z*.82+local.y*1.35);
-          vec3 grain=texture2D(deckWood,uv).rgb;
-          diffuseColor.rgb*=clamp(.24+grain*vec3(6.,8.,11.),.32,1.85);
+      float crossGrain=(local.z+.079)/.158;
+      float pitch=fwidth(crossGrain);
+      if(boardUV.x>1.99){
+        #ifdef DECK_WOOD
+          vec3 grain=texture2D(deckWood,boardUV-vec2(2.,0.)).rgb;
+          // Cool, near-black stain with the same grain response on
+          // vertical boxes, deck boards and fascia.
+          float fibre=dot(grain,vec3(.45,.44,.11));
+          diffuseColor.rgb*=vec3(.011,.011,.014)+fibre*vec3(1.13,1.08,1.15);
+        #else
+          diffuseColor.rgb*=vec3(.061,.053,.05);
+        #endif
+        if(local.y>-.006 && local.y<.002){
+          // Recessed ribs on the walking face, fading before subpixel aliasing.
+          float rib=cos(6.2831853*10.*crossGrain);
+          float detail=1.-smoothstep(.019,.059,pitch);
+          diffuseColor.rgb*=1.-.39*detail*smoothstep(.15,.95,rib);
         }
-      #endif
+      }else if(abs(local.y-.772)<.016 && abs(local.z)<.42){
+        #ifdef DECK_WOOD
+          vec2 uv=vec2(.5+.73*(local.x-2.48*round(local.x/2.48)),.5+.84*local.z);
+          diffuseColor.rgb*=clamp(.24+texture2D(deckWood,uv).rgb*vec3(6.,8.,11.),.32,1.85);
+        #endif
+      }
       // Approximate pools on the cloth, porcelain and wood in local space.
       vec3 lamp=local-vec3(2.48*clamp(floor(local.x/2.48+.5),-1.,1.),.917,0.);
       float warmth=.65/(1.+18.*dot(lamp,lamp));

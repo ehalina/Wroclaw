@@ -370,6 +370,17 @@ test('two cafe decks share geometry and stop a sprint without blocking the gap',
     assert.equal(mesh.count,2);
     assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
   }
+  // The merged oak pieces use U + 2. Clamping out-of-range UVs
+  // would smear the last texel along the deck or planter walls.
+  const {uv,position}=group.getObjectByName('Cafe terraces').geometry.attributes;
+  let deck=false, planter=false;
+  for(let i=0;i<uv.count;i++){
+    if(uv.getX(i)<1.99) continue;
+    assert.ok(uv.getX(i)>=2 && uv.getX(i)<=3 && uv.getY(i)>=0 && uv.getY(i)<=1);
+    deck ||= Math.abs(position.getY(i)-.32)<.002;
+    planter ||= position.getY(i)>.7;
+  }
+  assert.ok(deck && planter);
   for(const [x,z,a] of locations){
     const c=Math.cos(a),s=Math.sin(a);
     const p={x:x+3*s,z:z-3*c};

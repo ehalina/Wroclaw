@@ -150,10 +150,10 @@ const fog=`
       }
       shade=mix(vec3(.44,.49,.56),vec3(.87,.75,.56),front);
       vec3 morning=vec3(1.,.79,.45);
-      scatter=morning*backlight*(.036*smoothstep(12.,97.,dist)+(.021+.53*vapour)*beam);
+      scatter=morning*backlight*(.036*smoothstep(12.,97.,dist)+(.014+.28*vapour)*beam);
       #ifdef AVENUE_LIGHT
         if(dotSun>.57 && dist>2.){
-          scatter+=morning*(.064+.42*high+vapour*(.55+1.15*high))*backlight*litMist(dir,dist)*smoothstep(2.,8.,dist);
+          scatter+=morning*(.033+.18*high+vapour*(.31+.62*high))*backlight*litMist(dir,dist)*smoothstep(2.,8.,dist);
         }
       #endif
       base=mix(base,vec3(dot(base,vec3(.299,.587,.114))),.24);
@@ -212,10 +212,10 @@ const skyFS=common+`
       float billow=smoothstep(.39,.55,density);
       vec3 overcast=mix(vec3(.91,.859,.785),vec3(.42,.434,.485),smoothstep(.52,.72,density));
       vec3 clearSky=mix(h,vec3(.315,.387,.498),smoothstep(.08,.98,alt));
-      colour=mix(clearSky,overcast,billow)+vec3(1.,.91,.73)*(.64*flare+.21*s);
+      colour=mix(clearSky,overcast,billow)+vec3(1.,.72,.35)*(.22*flare+.12*s);
       // Roll off the bright opening before sRGB clipping erases its warmth.
-      vec3 ivory=vec3(1.,.912,.791);
-      colour=mix(colour,min(colour,ivory),smoothstep(.42,.79,s));
+      float peak=max(colour.r,max(colour.g,colour.b));
+      colour/=1.+.96*max(0.,peak-.68);
     #endif
     gl_FragColor=vec4(colour,1.);
     #include <colorspace_fragment>

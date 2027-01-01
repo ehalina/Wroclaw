@@ -203,6 +203,18 @@ function pavingMaterial(maps, bridge) {
       .replace('#include <shadowmap_pars_fragment>',softShadow)
       .replace('#include <color_fragment>','#include <color_fragment>\n'+surface)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor = finish;')
+      .replace('#include <opaque_fragment>',`
+        #ifdef LINDENS
+          // Compress the specular peak before the moving mist is composited.
+          // Preserve the stone colours and the contrast in the joints.
+          if(kind<4.5){
+            outgoingLight-=.58*reflectedLight.directSpecular;
+            float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+            outgoingLight/=1.+1.72*max(0.,peak-.24);
+          }
+        #endif
+        #include <opaque_fragment>
+      `)
       .replace('#include <normal_fragment_maps>',`
         vec2 perturbation = street*slope;
         normal = normalize(normal + mat3(viewMatrix)*vec3(perturbation.x,0.,perturbation.y));
@@ -215,7 +227,7 @@ function pavingMaterial(maps, bridge) {
             float glint=max(0.,dot(skyRay,normalize(vec3(1.,.345,-.042))));
             float sheen=pow(glint,mix(94.,26.,finish));
             float grazing=1.-clamp(dot(eyeRay,normal),0.,1.);
-            totalEmissiveRadiance+=vec3(1.,.79,.52)*(.86*sheen*polish*grazing
+            totalEmissiveRadiance+=vec3(1.,.79,.52)*(.32*sheen*polish*grazing
               *(1.-smoothstep(12.,34.,depth)));
           }
         #endif
