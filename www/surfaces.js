@@ -71,48 +71,17 @@ const relief = `
   uniform sampler2D setts, fans, granite, lawn, stone;
   const mat2 street = mat2(.986, .166, -.166, .986);
 
-  // Follow the view through the height map until it meets a stone. The
-  // reference plane crosses the worn tops, so seams recede and high lips
-  // move towards the viewer. Keep the unshifted derivatives for mipmaps.
-  vec2 settHit(vec2 uv,vec2 dx,vec2 dy,vec2 travel){
-    vec2 sampleUV=uv+.27*travel;
-    vec2 stepUV=travel/12.;
-    float above=1.-textureGrad(setts,sampleUV,dx,dy).r;
-    for(int i=1;i<=12;i++){
-      sampleUV-=stepUV;
-      float gap=1.-float(i)/12.-textureGrad(setts,sampleUV,dx,dy).r;
-      if(gap<=0.) return sampleUV+stepUV*clamp(-gap/max(.0001,above-gap),0.,1.);
-      above=gap;
-    }
-    return sampleUV;
-  }
-
   vec3 sett(sampler2D pattern, vec2 p, mat2 footprint, vec2 metres,
-            vec3 eye, float depth, float height, bool raised, out vec2 slope, out float shade) {
+            vec2 eye, float depth, float height, out vec2 slope) {
     vec2 uv = p / metres;
     vec2 dx = footprint[0] / metres, dy = footprint[1] / metres;
     vec2 texel = 1. / vec2(textureSize(pattern,0));
-    shade=1.;
-    if (raised && depth<8.) {
-      float nearWeight=1.-smoothstep(3.,8.,depth);
-      vec2 travel=eye.xy*height*nearWeight/(metres*max(.34,eye.z));
-      uv=settHit(uv,dx,dy,travel);
-      #if NUM_DIR_LIGHTS > 0
-        vec3 sun=transformDirectionByInverseViewMatrix(directionalLights[0].direction,viewMatrix);
-        vec2 ray=(sun.xz*street).yx/metres;
-        float here=textureGrad(pattern,uv,dx,dy).r;
-        float blocker=0.;
-        for(int i=1;i<=3;i++){
-          float span=.013*float(i);
-          float rise=textureGrad(pattern,uv+span*ray,dx,dy).r-here;
-          blocker=max(blocker,rise-span*sun.y/height);
-        }
-        shade-=.78*nearWeight*smoothstep(.035,.31,blocker);
-      #endif
-    } else if (!raised && depth < 9.) {
+    // Bound the apparent shift to a few mm. Shifting by a full joint width
+    // at a grazing angle would fold the lip back across the seam.
+    if (depth < 9.) {
       float h = textureGrad(pattern,uv,dx,dy).r;
       float shift = (h-.68) * height * .32 * (1.-smoothstep(3.,9.,depth));
-      uv += eye.xy * shift / metres;
+      uv += eye * shift / metres;
     }
     slope = vec2(0.);
     if (depth >= 18.) return textureGrad(pattern,uv,dx,dy).rgb;
@@ -146,7 +115,6 @@ const relief = `
 const surface = `
   vec2 slope = vec2(0.);
   float finish = 1.;
-  float settShade = 1.;
   vec2 p = site.xz * street;
   float depth = length(vViewPosition);
   float wash = sin(p.x*.33+p.y*.48)*sin(p.y*.82-p.x*.21);
@@ -172,15 +140,14 @@ const surface = `
       bool road = abs(kind-1.)<.5 || deck;
       bool gutter = abs(kind-2.)<.5;
       vec3 view = transformDirectionByInverseViewMatrix(normalize(vViewPosition),viewMatrix);
-      vec3 eye = vec3((view.xz * street).yx,view.y);
+      vec2 eye = (view.xz * street).yx;
       vec3 fields;
       if (road || gutter) {
         vec2 size = deck ? vec2(4.65,2.77) : (road ? vec2(3.28,2.86) : vec2(2.26,2.));
-        bool raised=road && !deck;
-        fields = sett(setts,coord,footprint,size,eye,depth,raised ? .036 : .02,raised,slope,settShade);
+        fields = sett(setts,coord,footprint,size,eye,depth,.02,slope);
       } else {
         vec2 size = kind>3.5 ? vec2(1.95,1.87) : vec2(2.31,2.18);
-        fields = sett(fans,coord,footprint,size,eye,depth,.015,false,slope,settShade);
+        fields = sett(fans,coord,footprint,size,eye,depth,.015,slope);
       }
       slope = slope.yx;
       float crown = smoothstep(.12,.65,fields.r);
@@ -190,12 +157,6 @@ const surface = `
       rock = base*tint*(1.+.98*tone)*(.11+.48*crown+.46*fields.r);
       if (gutter) rock *= .48;
       finish = fields.b;
-      if(road && !deck){
-        float closeUp=1.-smoothstep(4.,13.,depth);
-        float edge=smoothstep(.16,.76,fields.r);
-        rock*=mix(1.,.51+.57*edge,closeUp);
-        finish+=.12*closeUp*(1.-edge);
-      }
     }
     // The west threshold steps over the paving. A small part of the
     // sloping B4 surface rises into the vestibule at the door sill.
@@ -230,13 +191,9 @@ function pavingMaterial(maps, bridge) {
       '#include <begin_vertex>', `#include <begin_vertex>
       site = position;
       kind = ${bridge ? '9. - _surface' : '_surface'};`);
-    shader.fragmentShader = varying+shader.fragmentShader.replace('void main() {',relief+'void main() {')
+    shader.fragmentShader = varying+relief+shader.fragmentShader
       .replace('#include <shadowmap_pars_fragment>',softShadow)
       .replace('#include <color_fragment>','#include <color_fragment>\n'+surface)
-      .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-        reflectedLight.directDiffuse*=settShade;
-        reflectedLight.directSpecular*=settShade;
-      `)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor = finish;')
       .replace('#include <normal_fragment_maps>',`
         vec2 perturbation = street*slope;
