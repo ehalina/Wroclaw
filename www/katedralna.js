@@ -200,14 +200,10 @@ export function katedralna(map,maps,finish,district,summer=false) {
         }else if(kind<3.5){
           vec3 ray=normalize(wallPoint-cameraPosition);
           float sky=smoothstep(.06,.68,ray.y+.36*(rain-.3));
-          #ifndef LINDENS
           float glint=smoothstep(.29,.64,patchiness+.12*sin(8.*ray.x+st.y)+.07*rain);
           glint*=.34+.66*smoothstep(-.05,.51,ray.y);
           diffuseColor.rgb+=mix(vec3(.02,.015,.013),vec3(.27,.32,.38),sky)*(.27+grain)
             +vec3(.59,.47,.30)*glint;
-          #else
-          diffuseColor.rgb+=vec3(.11,.14,.17)*sky;
-          #endif
         }else if(kind<4.5) diffuseColor.rgb*=1.23;
         else if(kind<5.5){
           vec3 brick=texture2D(clay,st/2.7).rgb;
@@ -242,12 +238,11 @@ export function katedralna(map,maps,finish,district,summer=false) {
         #endif
         if(streetFinish==1) diffuseColor.rgb=vec3(.58,.51,.42);
         if(streetFinish==2) diffuseColor.rgb=plain*(.63+grain);
-        #ifndef LINDENS
         // Warm reflected light from the street, broken by foliage and reveals.
         float pool=.5+.5*sin(wallPoint.x*.67+st.y*.82+3.*patchiness);
         float fill=.22+.78*smoothstep(.27,.96,pool+.55*(rain-.31));
         if(streetFinish==3) diffuseColor.rgb*=mix(vec3(.71,.64,.58),vec3(1.69,1.54,1.27),fill);
-        #else
+        #ifdef LINDENS
           // The north side faces the opening towards the square.
           float northSide=1.-smoothstep(-52.,-44.,wallPoint.z-.16*wallPoint.x);
           float openSky=smoothstep(.8,6.6,st.y);
@@ -255,16 +250,6 @@ export function katedralna(map,maps,finish,district,summer=false) {
         #endif
         if(kind<.5) diffuseColor.rgb*=.92;
         if(kind>2.5 && kind<3.5) diffuseColor.rgb*=1.38;
-      `)
-      .replace('#include <opaque_fragment>',`
-        #ifdef AVENUE_LIGHT
-          if(streetFinish==3){
-            vec3 n=transformDirectionByInverseViewMatrix(normal,viewMatrix);
-            if(kind>2.5 && kind<3.5) outgoingLight+=windowSun(wallPoint,n,1.);
-            else outgoingLight+=diffuseColor.rgb*sunReturn(wallPoint,n);
-          }
-        #endif
-        #include <opaque_fragment>
       `);
   };
   const mesh=new T.Mesh(geo,mat);

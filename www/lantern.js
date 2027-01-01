@@ -75,9 +75,7 @@ export function lampMetal(grain){
     float oxide=smoothstep(.04,.31,age+pits.b*.55+.08*(1.-smoothstep(.0,.45,lamp.y)));
     diffuseColor.rgb*=max(.25,1.+pits.b*2.6+age*.87);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.143,.054,.021),oxide*.73);
-    #ifndef LINDENS
-      if(vColor.r>.9) totalEmissiveRadiance=vec3(2.4,1.48,.42);
-    #endif
+    if(vColor.r>.9) totalEmissiveRadiance=vec3(2.4,1.48,.42);
   `);
   const previous=metal.onBeforeCompile;
   metal.onBeforeCompile=shader=>{
@@ -100,11 +98,7 @@ export function lampPanes(grain){
     vec3 paneNormal=normalize(cross(dFdx(lamp),dFdy(lamp)));
     float flash=pow(max(0.,1.-abs(dot(paneNormal,normalize(lampEye)))),3.);
     float warmth=1.-smoothstep(.0,.21,abs(lamp.y-${mantleHeight}));
-    #ifdef LINDENS
-    diffuseColor.rgb=vec3(.21,.235,.25)+.38*flash;
-    #else
     diffuseColor.rgb=mix(vec3(.15,.19,.21),vec3(1.,.78,.31),warmth*warmth)+.3*flash;
-    #endif
     diffuseColor.a=clamp(.15+.19*soot+.25*flash+.33*pits.b+.21*age,.065,.51);
   `);
   return {geometry,material};

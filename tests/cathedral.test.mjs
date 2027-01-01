@@ -1,5 +1,6 @@
 import test from 'node:test';
-import { septemberSun } from '../www/air.js';
+import { cathedralLight } from '../www/cathedral-light.js';
+import { textureBytes } from '../www/diagnostics.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from '../www/vendor/three/three.module.js';
@@ -91,11 +92,36 @@ test('the brick eave steps down from the dormer wing without a leftover District
   assert.ok(district.geometry.attributes.normal.array.every(Number.isFinite));
 });
 
-test('September sunlight casts long shadows west and north on the island grid',()=>{
-  const sun=septemberSun();
-  assert.ok(Math.abs(sun.length()-1)<1e-6);
-  const shadow=sun.multiplyScalar(-1/sun.y);
-  assert.ok(shadow.x<0 && shadow.z<0);
-  assert.ok(Math.abs(Math.hypot(shadow.x,shadow.z)-2.37)<.02);
-  assert.ok(Math.abs(Math.atan2(-shadow.x,shadow.z)*180/Math.PI-116.45)<.01);
+test('west light covers the portal and towers and only redraws after invalidation',()=>{
+  const light=cathedralLight(cathedral);
+  assert.equal(light.textures.reduce((sum,t)=>sum+textureBytes(t),0),6*1024*1024);
+  const position=cathedral.geometry.attributes.position;
+  const p=new THREE.Vector3();
+  for(let i=0;i<position.count;i++){
+    p.fromBufferAttribute(position,i);
+    if((p.x-71.85)*c-(p.z+28.25)*s>=19) continue;
+    p.applyMatrix4(light.uniforms.squareProjection.value);
+    assert.ok(Math.max(Math.abs(p.x),Math.abs(p.y),Math.abs(p.z))<1);
+  }
+  const screen={};
+  let active=screen, captures=0;
+  const renderer={
+    getRenderTarget:()=>active,
+    setRenderTarget:t=>{active=t;},
+    render:scene=>{
+      assert.equal(scene.children.length,1);
+      assert.equal(scene.children[0].geometry,cathedral.geometry);
+      assert.equal(active.depthTexture,light.uniforms.squareDepth.value);
+      captures++;
+    }
+  };
+  light.update(renderer);
+  light.update(renderer);
+  assert.equal(active,screen);
+  assert.equal(captures,1);
+  light.invalidate();
+  light.update(renderer);
+  assert.equal(captures,2);
+  assert.equal(active,screen);
+  light.dispose();
 });

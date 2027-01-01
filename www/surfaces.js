@@ -115,7 +115,7 @@ const relief = `
 const surface = `
   vec2 slope = vec2(0.);
   float finish = 1.;
-  float polish = 0., puddle = 0.;
+  float polish = 0.;
   vec2 p = site.xz * street;
   float depth = length(vViewPosition);
   float wash = sin(p.x*.33+p.y*.48)*sin(p.y*.82-p.x*.21);
@@ -163,17 +163,6 @@ const surface = `
         if(road && !deck){
           finish=mix(finish,.54+.15*tone,.60*crown);
           polish=crown*fields.r*(1.+tone);
-          vec2 pos=site.xz;
-          vec2 a=pos-vec2(-10.,-52.25), b=pos-vec2(6.,-45.05);
-          a.y-=.2*a.x;
-          b.y-=.12*b.x;
-          float d=min(length(a*vec2(.78,2.1)),length(b*vec2(.61,1.94)));
-          if(d<1.6){
-            float rim=d+.54*grit+.46*(grain.b-.5)+.33*fields.r+.13*sin(9.*pos.x+4.*pos.y);
-            puddle=1.-smoothstep(.88,1.01,rim);
-            rock*=1.-.53*(1.-smoothstep(.96,1.23,rim));
-            finish=mix(finish,.39,puddle);
-          }
         }
       #endif
     }
@@ -214,38 +203,20 @@ function pavingMaterial(maps, bridge) {
       .replace('#include <shadowmap_pars_fragment>',softShadow)
       .replace('#include <color_fragment>','#include <color_fragment>\n'+surface)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor = finish;')
-      .replace('#include <opaque_fragment>',`
-        #ifdef AVENUE_LIGHT
-          if(polish>0. || puddle>0.){
-            // A small change of transmission in the moving leaf shadows.
-            float wind=textureLod(weather,site.xz*.32+secondsAir*vec2(.021,.013),0.).r;
-            outgoingLight+=(wind-.5)*.49*reflectedLight.directDiffuse;
-            outgoingLight-=mix(.32,.91,puddle)*reflectedLight.directSpecular;
-            float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
-            outgoingLight/=1.+mix(.64,.84,puddle)*max(0.,peak-.42);
-          }
-        #endif
-        #include <opaque_fragment>
-      `)
       .replace('#include <normal_fragment_maps>',`
         vec2 perturbation = street*slope;
         normal = normalize(normal + mat3(viewMatrix)*vec3(perturbation.x,0.,perturbation.y));
-        #ifdef AVENUE_LIGHT
-          if((polish>0. || puddle>0.) && depth<34.){
+        #ifdef LINDENS
+          // Broad reflection of the bright eastern sky, visible even in
+          // building shade. Use the same stone normals as direct sunlight.
+          if(polish>0. && depth<34.){
             vec3 eyeRay=normalize(vViewPosition);
-            if(puddle>0.){
-              vec2 ripple=sin(site.xz*vec2(14.,21.)+site.zx*9.+secondsAir*1.1);
-              vec3 waterNormal=normalize(vec3(.028*ripple.x,1.,.022*ripple.y));
-              normal=normalize(mix(normal,mat3(viewMatrix)*waterNormal,puddle));
-            }
             vec3 skyRay=transformDirectionByInverseViewMatrix(reflect(-eyeRay,normal),viewMatrix);
-            float glint=max(0.,dot(skyRay,eastSun));
+            float glint=max(0.,dot(skyRay,normalize(vec3(1.,.345,-.042))));
+            float sheen=pow(glint,mix(94.,26.,finish));
             float grazing=1.-clamp(dot(eyeRay,normal),0.,1.);
-            float lit=sunAccess(site+vec3(0.,.11,0.));
-            float sheen=pow(glint,mix(86.,32.,finish))*polish*grazing;
-            totalEmissiveRadiance+=vec3(1.,.78,.45)*lit*(.42*sheen*(1.-puddle)
-              +puddle*(.14*pow(glint,43.)+1.35*pow(glint,1120.)))*(1.-smoothstep(12.,34.,depth));
-            totalEmissiveRadiance+=vec3(.21,.27,.34)*puddle*(.18+grazing*grazing);
+            totalEmissiveRadiance+=vec3(1.,.79,.52)*(.86*sheen*polish*grazing
+              *(1.-smoothstep(12.,34.,depth)));
           }
         #endif
       `);

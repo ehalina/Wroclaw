@@ -1,3 +1,4 @@
+import { squareShadows } from './cathedral-light.js';
 import { softShadow } from './soft-shadow.js';
 import * as THREE from './vendor/three/three.module.js';
 
@@ -390,29 +391,71 @@ const paint = /* glsl */ `
   #endif
 `;
 
-// The west front is backlit. Only indirect light reaches its recesses.
+// Diffuse morning bounce from the open square, stronger on upper mouldings.
+// Evaluate separately from albedo, using the relief normal and sky access.
 const morning = /* glsl */ `
-  #if defined(LINDENS) && defined(AVENUE_LIGHT)
+  #if defined(LINDENS) && defined(WEST_LIGHT)
     if(retouch){
       vec3 n=transformDirectionByInverseViewMatrix(normal,viewMatrix);
-      vec3 point=cameraPosition+viewRayAir;
-      float opennessSky=smoothstep(.12,.95,fabric.y);
-      if(kind==7 || kind==8 || kind==9 || kind==11 || kind==15 || kind==16){
-        outgoingLight+=windowSun(point,n,kind==7 ? .74 : 1.12)*opennessSky;
-      }
-      if(localSite.x<19. && kind!=6){
+      float sunward=smoothstep(-.4,.84,dot(n,vec3(.2065,0.,.9784)));
+      float high=smoothstep(4.,48.,localSite.y);
+      float right=smoothstep(-11.,14.,localSite.z);
+      float openSky=smoothstep(.12,.95,fabric.y);
+      float tower=1.-smoothstep(10.,19.,localSite.x);
+      float stone=kind==2 || kind==3 || kind==14 ? 1. : 0.;
+      float carving=kind==3 ? .19 : 0.;
+      float slope=clamp(dot(n,normalize(vec3(-.72,.47,.54))),0.,1.);
+      float bounce=(.12+.30*high+.29*right+.51*sunward)*(.19+.81*slope);
+      bounce*=.32+.68*openSky;
+      float edge=smoothstep(1.8,4.6,localSite.z-(localSite.z<0. ? -8.12:8.43))
+        *smoothstep(3.,4.7,abs(localSite.z));
+      float rim=pow(sunward,3.)*(.25+.75*high);
+      bounce+=.44*edge*(.23+.77*high)*openSky+.36*rim;
+      // The southern tower catches light from the bright gap above the roofs.
+      float sunEdge=smoothstep(8.6,13.2,localSite.z)*smoothstep(6.,28.,localSite.y);
+      bounce+=.65*sunEdge*openSky;
+      if(kind==8 || kind==9) bounce+=.87*rim;
+      if(kind==7) bounce*=.71;
+      if(kind==14 || kind==4) bounce*=.58;
+      if(tower>0.){
+        vec3 view=transformDirectionByInverseViewMatrix(normalize(vViewPosition),viewMatrix);
         vec3 face=transformDirectionByInverseViewMatrix(normalize(vNormal),viewMatrix);
-        outgoingLight+=diffuseColor.rgb*opennessSky*sunReturn(point,gl_FrontFacing ? face : -face);
+        if(!gl_FrontFacing) face=-face;
+        float lit=squareVisibility(cameraPosition-view*length(vViewPosition),face);
+        float diffuse=max(0.,dot(n,squareLight));
+        float beam=lit*diffuse;
+        float glint=max(0.,dot(n,normalize(view+squareLight)));
+        bool metal=kind==8 || kind==9 || kind==11 || kind==15 || kind==16;
+        float shine=metal ? 1.95 : .04+.18*stone+carving;
+        float exponent=metal ? 28. : 17.;
+        if(kind==7){
+          // Small differences in the angle of old panes break the reflection.
+          vec2 pane=floor(metres/vec2(.38,.54));
+          vec2 tilt=vec2(fleck(pane),fleck(pane+19.))-.5;
+          vec3 paneNormal=normalize(n+vec3(0.,tilt*.23));
+          glint=max(0.,dot(paneNormal,normalize(view+squareLight)));
+          shine=.48;
+          exponent=29.;
+          beam*=.68;
+        }
+        if(kind==11 || kind==15) shine+=1.35;
+        vec3 gold=vec3(1.,.745,.425);
+        outgoingLight*=1.-.16*tower*(1.-beam);
+        float fill=bounce*(.32+.43*lit)*(1.+.15*stone+carving);
+        outgoingLight+=gold*tower*(diffuseColor.rgb*(fill+beam*(.67+.55*high))
+          +shine*pow(glint,exponent)*beam);
       }
     }
   #endif
 `;
 
-export function cathedralMaterial(maps, retouch) {
+export function cathedralMaterial(maps, retouch, westLight) {
   const material = new THREE.MeshStandardMaterial({side:THREE.DoubleSide});
+  if(westLight) material.defines.WEST_LIGHT=1;
   material.customProgramCacheKey = () => 'cathedral';
   material.onBeforeCompile = shader => {
     shader.uniforms.retouch = retouch;
+    if(westLight) Object.assign(shader.uniforms,westLight.uniforms);
     for (const name of ['brick','sandstone','copper']) shader.uniforms[name] = {value:maps[name]};
     shader.vertexShader = varyings+'attribute vec2 _masonry;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>', `#include <begin_vertex>
@@ -428,7 +471,7 @@ export function cathedralMaterial(maps, retouch) {
         reflectedLight.indirectDiffuse *= retouch ? .22+.8*openness*openness : .41+.59*openness;
         reflectedLight.indirectSpecular *= openness;
       `)
-      .replace('void main() {',base+paint+'\nvoid main() {')
+      .replace('void main() {',base+paint+(westLight ? squareShadows : '')+'\nvoid main() {')
       .replace('#include <color_fragment>',`
         int kind = int(255.*fabric.x+.5);
         vec3 grain = texture2D(sandstone,metres/1.83).rgb;
