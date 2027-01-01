@@ -5,7 +5,7 @@ import { loadIsland, views } from './island.js';
 import { islandWalls } from './walk.js';
 import { createControls } from './controls.js';
 import { loadAtlas, createFacades, inspectFacade } from './facades.js';
-import { groundHeight } from './terrain.js';
+import { groundHeight, terrainHeight } from './terrain.js';
 import { visibleGround } from './surfaces.js';
 
 const eyeHeight = 1.65;
@@ -13,6 +13,8 @@ const eyeHeight = 1.65;
 // Fixed inspection views, including the author's original direction in PLAN.md.
 const northX = 90.12530221466437, northZ = -75.04284682569686;
 const cathedralViews = new Map([
+  ['paving', { x:14, z:-48.7, target:[17,-43], pitch:-.91 }],
+  ['road', { x:3.6, z:-47.8, target:[73,-34], pitch:-.30 }],
   ['lindens', { x:3.6, z:-46.8, target:[73,-34], pitch:.35 }],
   ['gables', { x:1, z:-47, target:[73,-30], pitch:.29 }],
   ['street', { x:23.46795465707999, z:-45.88158639680884,
@@ -138,7 +140,7 @@ export async function createScene(canvas, context, requestFrame) {
 
   return {
     resize, visit, map, camera, facades, showSkin,
-    get elevation() { return map.terrain.datum + camera.position.y - eyeHeight; },
+    get elevation() { return map.terrain.datum + terrainHeight(map.terrain,camera.position.x,camera.position.z); },
     inspect(point) { return inspectFacade(facades, model, camera, point); },
     resetInput: controls.reset,
     restore() { renderer.shadowMap.needsUpdate = true; water.invalidate(); },
