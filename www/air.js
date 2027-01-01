@@ -1,3 +1,4 @@
+import { mantleHeight } from './lantern.js';
 import * as T from './vendor/three/three.module.js';
 
 // A seamless octave field for the sky, light and the thin veil above the water.
@@ -230,10 +231,10 @@ function glows(geometrySource,uniforms,defines) {
       varying float range;
       varying float wick;
       void main(){
-        vec4 mv=modelViewMatrix*instanceMatrix*vec4(0.,3.485,0.,1.);
+        vec4 mv=modelViewMatrix*instanceMatrix*vec4(0.,${mantleHeight},0.,1.);
         range=length(mv.xyz);
         wick=fract(instanceMatrix[3].x*.046+instanceMatrix[3].z*.642);
-        mv.z+=.17;
+        mv.xyz*=1.-.13/max(range,.26);
         mv.xy+=position.xy*min(4.5,2.4+.052*range);
         gl_Position=projectionMatrix*mv;
         quad=uv-.5;
@@ -249,12 +250,14 @@ function glows(geometrySource,uniforms,defines) {
         float halo=exp2(-18.*r)*.245+exp2(-109.*r)*.57;
         #ifdef AUTUMN
           halo*=.73;
+        #elif defined(LINDENS)
+          halo=exp2(-51.*r)*.15+exp2(-378.*r)*.84;
         #endif
         float flicker=.90+.064*sin(wick*73.+secondsAir*2.75)+.028*sin(secondsAir*4.5+wick*8.);
         float bright=smoothstep(.15,.80,wick);
         float a=halo*(1.-smoothstep(.15,.245,r))*exp2(-.021*range)*flicker;
         a*=mix(.52,1.04,bright)*(1.+uncanny*.44);
-        gl_FragColor=vec4(vec3(1.,.51,.121),a);
+        gl_FragColor=vec4(vec3(1.,.64,.225),a);
       }`
   });
   const result=new T.InstancedMesh(geo,mat,geometrySource.instanceMatrix.count);
@@ -322,7 +325,7 @@ export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facad
     eastSun:{value:sunVector.clone().normalize()}, secondsAir:{value:0},
     weather:{value:maps.weather}, uncanny:{value:odd ? 1 : 0}
   };
-  const halo=mode>2 && !summer ? glows(src,shared,defines) : null;
+  const halo=mode>2 ? glows(src,shared,defines) : null;
   sky.material.dispose();
   sky.material=new T.ShaderMaterial({
     defines,uniforms:shared,side:T.BackSide,depthWrite:false,

@@ -337,3 +337,24 @@ test('Katedralna rises smoothly to the centre and leaves both gutters at grade',
     assert.ok(Math.abs(hit.point.y-groundHeight(map.terrain,u,v)-height(d))<.004);
   }
 });
+
+test('gas lanterns keep the burner inside the same glass cage at both levels of detail',()=>{
+  const {group}=streetscape(map,new THREE.Texture(),new THREE.Texture());
+  const near=group.getObjectByName('Lanterns'), far=group.getObjectByName('Distant lanterns');
+  const glass=group.getObjectByName('Lantern glass');
+  assert.equal(near.material,far.material);
+  assert.ok(near.material.isMeshStandardMaterial && glass.material.transparent && !glass.material.depthWrite);
+  assert.ok(far.geometry.index.count<near.geometry.index.count/3);
+  assert.equal(glass.geometry.parameters.radialSegments,6);
+  glass.geometry.computeBoundingBox();
+  for(const {geometry} of [near,far]){
+    const {position,color}=geometry.attributes;
+    let burner=0;
+    for(let i=0;i<position.count;i++){
+      if(color.getX(i)<.9) continue;
+      burner++;
+      assert.ok(glass.geometry.boundingBox.containsPoint(new THREE.Vector3().fromBufferAttribute(position,i)));
+    }
+    assert.ok(burner>0);
+  }
+});

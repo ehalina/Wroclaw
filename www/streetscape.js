@@ -1,3 +1,4 @@
+import { lantern, lampMetal, lampPanes } from './lantern.js';
 import { fallenLeaves } from './fallen-leaves.js';
 import { oakBox, grassPatches } from './planters.js';
 import { lindenCards, treeTransition } from './linden-cards.js';
@@ -36,35 +37,6 @@ function assembly() {
     add(new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),n),color);
   }
   return { add,bar,box,turned,finish:()=>mergeGeometries(parts) };
-}
-
-function lantern() {
-  const m = assembly();
-  m.turned([[.19,-.12],[.19,.08],[.17,.12],[.166,.2],[.139,.22],[.13,.53],
-    [.15,.57],[.11,.64],[.077,.68],[.064,.78],[.046,2.77],[.106,2.81],
-    [.102,2.89],[.066,2.93],[.059,3.04],[.18,3.11],[.18,3.15],[0,3.15]],iron);
-  for (const [r,y] of [[.135,.49],[.085,.72],[.068,2.69],[.109,2.838],[.182,3.124]]) {
-    m.turned([[r,y],[r,y+.026]],brass);
-  }
-  for (let i=0;i<5;i++) {
-    const a=i*2*Math.PI/5, x=Math.sin(a), z=Math.cos(a);
-    m.bar(vector(x*.154,3.125,z*.154),vector(x*.265,3.84,z*.265),.018,iron,.018,4);
-    m.bar(vector(x*.263,3.84,z*.263),vector(x*.29,3.925,z*.29),.032,trim,.001,4);
-  }
-  m.turned([[.23,3.79],[.298,3.81],[.298,3.86],[.215,3.88],[.103,4.0],
-    [.117,4.02],[.104,4.06],[.055,4.085],[.056,4.14],[.001,4.25]],iron,5);
-  m.turned([[.298,3.849],[.299,3.865]],trim,5);
-  m.turned([[.024,4.118],[.067,4.153],[.018,4.184]],brass,6);
-  // Gas mantle and burner behind the glass.
-  m.turned([[.045,3.15],[.027,3.34],[.064,3.36],[.036,3.41]],iron,6);
-  return m.finish();
-}
-
-function distantLamp() {
-  const m=assembly();
-  m.turned([[.139,-.1],[.14,.55],[.067,.65],[.055,3.15]],iron,5);
-  m.turned([[.28,3.81],[.28,3.9],[0,4.2]],iron,5);
-  return m.finish();
 }
 
 function rail(low) {
@@ -207,24 +179,6 @@ function reeds() {
   return m.finish();
 }
 
-function glassMaterial() {
-  const mat = new THREE.MeshBasicMaterial({color:0xffe6a3,transparent:true,opacity:.75,depthWrite:false});
-  mat.onBeforeCompile = shader => {
-    shader.vertexShader = 'varying vec3 pane;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\n pane=position;');
-    shader.fragmentShader = 'varying vec3 pane;\n'+shader.fragmentShader.replace(
-      '#include <color_fragment>', `
-        float flame = 1.-smoothstep(.0,.32,abs(pane.y-3.49));
-        diffuseColor.rgb = mix(vec3(.63,.35,.13),vec3(1.,.89,.59),flame);
-        diffuseColor.a = .58+.33*flame;
-        #ifdef LINDENS
-          diffuseColor=vec4(.22,.234,.226,.44);
-        #endif
-      `);
-  };
-  return mat;
-}
-
 function contactShadow() {
   const disc = new THREE.CircleGeometry(1,12).rotateX(-Math.PI/2);
   const colors = new Float32Array(4*disc.attributes.position.count);
@@ -326,10 +280,10 @@ export function streetscape({decor,terrain}, leaves, granite, summer=false, atla
   batch('Contact shadows',contactShadow(),new THREE.MeshBasicMaterial({
     vertexColors:true,transparent:true,depthWrite:false
   }),shadows,54,false);
-  batch('Lanterns',lantern(),solid,lamps,60);
-  batch('Distant lanterns',distantLamp(),solid,lamps,154,false,60);
-  const glass = new THREE.LatheGeometry([new THREE.Vector2(.15,3.15),new THREE.Vector2(.256,3.81)],5);
-  batch('Lantern glass',glass,glassMaterial(),lamps,154,false);
+  const metal=lampMetal(granite), glass=lampPanes(granite);
+  batch('Lanterns',lantern(assembly()),metal,lamps,60);
+  batch('Distant lanterns',lantern(assembly(),true),metal,lamps,154,false,60);
+  batch('Lantern glass',glass.geometry,glass.material,lamps,154,false);
   batch('Quay railings',rail(false),solid,along(decor.railing,2.4),134);
   batch('Garden railings',rail(true),solid,along(decor.fence,1.9),93);
   batch('Cut hedges',hedgerow(),new THREE.MeshLambertMaterial({map:leaves,vertexColors:true}),

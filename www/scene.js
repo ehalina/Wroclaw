@@ -17,6 +17,7 @@ const northX = 90.12530221466437, northZ = -75.04284682569686;
 const cathedralViews = new Map([
   ['planter', { x:.51, z:-51.62, target:[1.96,-53.19], pitch:-.56 }],
   ['avenue', { x:-98, z:-84.42, target:[-45,-59], pitch:.10 }],
+  ['lantern', { x:8.25, z:-49.33, target:[10.75,-51.19], pitch:.08 }],
   ['glint', { x:12, z:-46, target:[32,-42], pitch:-.32 }],
   ['leaves', { x:10, z:-49.1, target:[14,-49.6], pitch:-.5 }],
   ['lindens', { x:3.6, z:-46.8, target:[73,-34], pitch:.35 }],
