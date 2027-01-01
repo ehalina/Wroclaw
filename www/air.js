@@ -157,7 +157,13 @@ const fog=`
           scatter+=morning*(.033+.18*high+vapour*(.31+.62*high))*backlight*litMist(dir,dist)*smoothstep(2.,8.,dist);
         }
       #endif
-      base=mix(base,vec3(dot(base,vec3(.299,.587,.114))),.24);
+      // Keep short paths through backlit mist transparent. Let the
+      // luminous veil build behind the street furniture and trees.
+      float clearAir=smoothstep(.22,.86,dotSun)*(1.-smoothstep(23.,76.,dist));
+      depth*=1.-.84*clearAir;
+      band*=1.-.83*clearAir;
+      scatter*=1.-.93*clearAir;
+      base=mix(base,vec3(dot(base,vec3(.299,.587,.114))),.24-.17*clearAir);
       base*=mix(vec3(.68,.72,.76),vec3(1.03,1.,.96),smoothstep(.0,.47,max(base.r,base.g)));
     #endif
     float trans=exp2(-depth-band-.0035*max(0.,span-115.));
