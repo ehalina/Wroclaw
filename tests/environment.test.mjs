@@ -365,11 +365,17 @@ test('two cafe decks share geometry and stop a sprint without blocking the gap',
   const locations=map.decor.terraces;
   assert.equal(locations.length,2);
   refresh(-58,-65);
-  for(const name of ['Cafe terraces','Cafe gardens','Cafe lights']){
+  for(const name of ['Cafe terraces','Cafe gardens','Cafe lights','Cafe glass']){
     const mesh=group.getObjectByName(name);
     assert.equal(mesh.count,2);
     assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
   }
+  const glass=group.getObjectByName('Cafe glass');
+  assert.equal(glass.material.transparent,true);
+  assert.equal(glass.material.depthWrite,false);
+  assert.equal(glass.castShadow,false);
+  assert.ok(glass.renderOrder>group.getObjectByName('Cafe gardens').renderOrder);
+  assert.ok(glass.renderOrder<group.getObjectByName('Cafe lights').renderOrder);
   // The lights hug the eaves and gable edges. Keep the tables clear.
   const lights=group.getObjectByName('Cafe lights').geometry.attributes.position;
   let eaves=false, gables=false;

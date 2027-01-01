@@ -248,6 +248,7 @@ export function streetscape({decor,terrain}, leaves, granite, summer=false, atla
       mesh.boundingSphere=null;
     };
     updates.push(select);
+    return mesh;
   }
   if(decor.terraces?.length) cafeTerraces(decor.terraces,terrain,assembly,batch,oak,leaves,creepers);
   function streetPosition([x,z]) {

@@ -72,6 +72,45 @@ function bulbs(){
   return mat;
 }
 
+// A single sheet per slope avoids double tinting from a solid glass box.
+function amberGlass(){
+  const mat=new T.MeshBasicMaterial({
+    color:0xffc333,transparent:true,opacity:.46,depthWrite:false,side:T.DoubleSide
+  });
+  mat.forceSinglePass=true;
+  mat.onBeforeCompile=shader=>{
+    const head='varying vec3 paneNormal, bounceRay;\n';
+    shader.vertexShader=head+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      mat3 frame=mat3(modelMatrix)*mat3(instanceMatrix);
+      paneNormal=frame*normal;
+      bounceRay=frame*normalize(vec3(.48,.28,.84));
+    `);
+    shader.fragmentShader=head+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      #ifdef LINDENS
+        vec3 ray=normalize(viewRayAir);
+        vec3 reflected=reflect(ray,paneNormal);
+        float grazing=pow(1.-abs(dot(ray,paneNormal)),4.);
+        float sunny=smoothstep(.29,.375,dot(paneNormal,eastSun));
+        float cloud=texture2D(weather,reflected.xz*.41+reflected.y*.17).r;
+        float through=pow(max(0.,dot(ray,eastSun)),14.);
+        float shine=pow(max(0.,dot(reflected,eastSun)),60.);
+        // Reflected sunlight from across the street moves over the far slope.
+        float alignment=clamp(dot(ray,bounceRay),0.,1.);
+        float gleam=pow(alignment,52.);
+        float glow=sunny*(.21+.53*through+.77*gleam)+shine*.78;
+        diffuseColor.rgb=vec3(.92,.51,.018)*(.57+.57*cloud)
+          +vec3(1.,.77,.25)*glow+vec3(.38,.39,.32)*grazing;
+        float core=sunny*pow(alignment,870.);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.39,1.08,.72),core);
+        diffuseColor.a=clamp(.39+.14*sunny+.24*grazing+.12*glow+.26*core,.36,.91);
+      #endif
+    `);
+  };
+  return mat;
+}
+
 export function cafeTerraces(locations,terrain,assembly,batch,oak,leaves,creepers){
   const structure=assembly(), plants=assembly(), glow=assembly();
   const {box,bar,add}=structure;
@@ -214,10 +253,17 @@ export function cafeTerraces(locations,terrain,assembly,batch,oak,leaves,creeper
     }
   }
   for(const x of [-2.48,0,2.48]) furniture(structure,x,board);
-  // One uninterrupted panel per slope, pin lights inset under the edge.
+  const glass=assembly();
+  const slope=.265, span=1.4/Math.cos(slope);
+  box(0,2.755,0,8.16,.038,.045,iron);
   for(const sign of [-1,1]){
-    add(new T.BoxGeometry(8.16,.024,1.46).rotateX(sign*.265)
-      .translate(0,2.565,sign*.7),0xfffefa);
+    glass.add(new T.PlaneGeometry(8.16,span).rotateX(-Math.PI/2+sign*slope)
+      .translate(0,2.565,sign*.7),0xffffff);
+    box(0,2.375,sign*1.4,8.16,.032,.029,iron);
+    for(let i=-4;i<=4;i++){
+      add(new T.BoxGeometry(.024,.033,span).rotateX(sign*slope)
+        .translate(i*1.016,2.565,sign*.7),iron);
+    }
     for(let i=0;i<27;i++) light((i-13)*.30,2.348,sign*1.374);
     for(let i=-4;i<=4;i++) light(sign*4.06,2.72-.271*Math.abs(i*.285),i*.285);
   }
@@ -269,11 +315,21 @@ export function cafeTerraces(locations,terrain,assembly,batch,oak,leaves,creeper
       vec3 tint=vec3(1.,.79,.46);
       #ifdef CAFE_GARDEN
         outgoingLight-=(.69-.24*fleck)*reflectedLight.directDiffuse;
-        outgoingLight+=diffuseColor.rgb*tint*fleck*.7;
+        outgoingLight+=diffuseColor.rgb*vec3(1.,.69,.2)*fleck*1.35;
       #else
-        float cloth=smoothstep(2.36,2.37,local.y);
-        outgoingLight-=(.88-.29*fleck)*(1.-cloth)*reflectedLight.directDiffuse;
-        outgoingLight+=diffuseColor.rgb*(tint*(.055+.42*fleck)*(1.-cloth)+vec3(.31,.33,.36)*cloth);
+        // A high reflected beam passes through the golden slope. Project
+        // the glazing bars onto the wood, with a soft edge away from the roof.
+        float rise=max(0.,2.565-local.y);
+        vec2 hit=local.xz+rise*vec2(.52,.32);
+        float gap=abs(fract(hit.x/1.016+.5)-.5);
+        float paneLight=smoothstep(-.23,.33,hit.y)*(1.-smoothstep(1.26,1.55,hit.y))
+          *(1.-smoothstep(3.91,4.2,abs(hit.x)))*smoothstep(.006,.036+.027*rise,gap);
+        float spill=paneLight*(.39+2.5*fleck)*smoothstep(.04,.44,rise);
+        spill/=1.+2.1*diffuseColor.r;
+        outgoingLight-=(.88-.29*fleck)*reflectedLight.directDiffuse;
+        outgoingLight+=diffuseColor.rgb*(tint*(.055+.42*fleck)+vec3(1.,.64,.13)*spill);
+        float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+        outgoingLight/=1.+1.06*max(0.,peak-.53);
       #endif
     #endif
     #include <opaque_fragment>
@@ -318,6 +374,7 @@ export function cafeTerraces(locations,terrain,assembly,batch,oak,leaves,creeper
   };
   const raised=m=>m.finish().translate(0,deck,0);
   batch('Cafe terraces',raised(structure),main,items,87);
+  batch('Cafe glass',raised(glass),amberGlass(),items,87,false).renderOrder=1;
   const garden=new T.MeshLambertMaterial({
     map:creepers || leaves,side:T.DoubleSide,alphaTest:creepers ? .32:.42,vertexColors:true
   });
@@ -330,5 +387,5 @@ export function cafeTerraces(locations,terrain,assembly,batch,oak,leaves,creeper
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',filteredLight);
   };
   batch('Cafe gardens',raised(plants),garden,items,87,false);
-  batch('Cafe lights',raised(glow),bulbs(),items,72,false);
+  batch('Cafe lights',raised(glow),bulbs(),items,72,false).renderOrder=2;
 }
