@@ -1,3 +1,5 @@
+import { lightMode } from './air.js';
+import { katedralna } from './katedralna.js';
 import * as THREE from './vendor/three/three.module.js';
 import { surfaceMaps, paving, bridgeDeck } from './surfaces.js';
 import { cathedralMaps, cathedralMaterial } from './cathedral.js';
@@ -50,7 +52,11 @@ export async function loadIsland() {
   });
   const water = riverSurface(model.getObjectByName('Water'));
   const scenery = streetscape(map,maps.leaves,maps.granite);
+  const streetFinish = {value:3};
+  const fronts = skin && lightMode()===5 && katedralna(map,maps,streetFinish);
+  if (fronts) model.add(fronts);
   function showSkin(mode) {
+    streetFinish.value = mode;
     retouch.value = mode===3;
     cathedral.material = mode===1 ? stone : skin;
     water.invalidate();

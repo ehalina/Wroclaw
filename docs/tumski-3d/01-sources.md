@@ -239,3 +239,7 @@
 | [Трамвай](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1410640/ss_969cd4b17cd598dd9b0d4e7cd81b1dec8f615937.600x338.jpg?t=1796725336) | `bea1750b95bdc91e057b6afb9054de19d4174e7fcc82f111a3e469635869a7e4` |
 | [Проход](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1410640/ss_1b1fcceeaa0f8627b7d3161f8720b9fd4612f9b1.600x338.jpg?t=1796725336) | `240ef4776ab4d85179e16279316ffe10c2b0ca698970463a817d6da945e69028` |
 | [Арка](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1410640/ss_248d8d12b0b2c8ce68ab388d7bcaa15a89823f84.600x338.jpg?t=1796725336) | `ac31b7f8350c5bfbce7947721d54bf65f2d9dfd26376878c815238f24fcb7a8a` |
+
+### K4 · Кафедральная улица
+
+01.01.2027. [Концепт](../../non_runtime_assets/buildings/2881C5D6-CAA2-CEB0-E053-CC2BA8C034D4/autumn-vaghen-concept-01.png) создан в ImageGen по кадру проекта и предоставленному ориентиру из Vaghen. SHA-256 `739536af33e8a4e6889efa863660b0c54d96670a1d718154b030e2f3baf16d3f`. Только для сравнения, права на распространение референса в платном приложении не выяснены. В пакет вошли собственная процедурная геометрия, код окраски и имеющиеся материалы K2 на основе контуров B3 и высот B1.

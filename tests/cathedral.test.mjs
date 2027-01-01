@@ -56,3 +56,20 @@ test('every triangle has one finish, positive UV area and metre-scale edges', ()
   }
   assert.deepEqual([...ids].sort((a,b)=>a-b),Array.from({length:16},(_,i)=>i+1));
 });
+
+test('Katedralna elevations follow both street fronts in one reproducible mesh', async () => {
+  const { katedralna } = await import('../www/katedralna.js');
+  const map = JSON.parse(readFileSync(new URL('../www/island.json',import.meta.url)));
+  const mesh = katedralna(map,{}, {value:3});
+  const geo = mesh.geometry;
+  assert.ok(geo.index.count/3 < 55000);
+  assert.equal(geo.attributes.position.count,geo.attributes.site.count);
+  assert.ok(geo.attributes.position.array.every(Number.isFinite));
+  assert.deepEqual(geo.attributes.position.array,katedralna(map,{}, {value:3}).geometry.attributes.position.array);
+  mesh.material.side = THREE.DoubleSide;
+  for (const [sign,distance] of [[-1,7.6],[1,13.2]]) {
+    const ray = new THREE.Raycaster(new THREE.Vector3(24,5,-46),new THREE.Vector3(0,0,sign));
+    const [wall] = ray.intersectObject(mesh);
+    assert.ok(Math.abs(wall.distance-distance)<1);
+  }
+});

@@ -228,7 +228,7 @@ export function streetscape({decor,terrain}, leaves, granite) {
       #ifdef AUTUMN
         float pigment=diffuseColor.g;
         float amber=smoothstep(.04,.26,pigment);
-        diffuseColor.rgb=mix(vec3(2.6,.68,.14),vec3(2.1,1.42,.23),amber)*pigment;
+        diffuseColor.rgb=mix(vec3(4.3,1.22,.14),vec3(4.1,2.52,.23),amber)*pigment;
       #endif
     `);
   };

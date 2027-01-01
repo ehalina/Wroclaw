@@ -90,9 +90,9 @@ const fog=`
     #ifdef AUTUMN
       // Thin, low mist. Limit forward scattering on nearby backlit masonry.
       depth=span*(.0011+.0041*crest+.007*aboveWater);
-      band*=.87;
-      shade=mix(shade,vec3(.40,.48,.54),.52*low);
-      base*=mix(vec3(.71,.81,.95),vec3(1.),smoothstep(.0,22.,world.y));
+      band*=.59;
+      shade=mix(shade,vec3(.60,.52,.44),.52*low);
+      base*=mix(vec3(.87,.86,.86),vec3(1.),smoothstep(.0,22.,world.y));
       scatter*=.18+.59*smoothstep(42.,130.,dist);
     #endif
     float trans=exp2(-depth-band-.0035*max(0.,span-115.));
@@ -176,7 +176,7 @@ function glows(geometrySource,uniforms,defines) {
         float r=dot(quad,quad);
         float halo=exp2(-18.*r)*.245+exp2(-109.*r)*.57;
         #ifdef AUTUMN
-          halo*=.48;
+          halo*=.73;
         #endif
         float flicker=.90+.064*sin(wick*73.+secondsAir*2.75)+.028*sin(secondsAir*4.5+wick*8.);
         float bright=smoothstep(.15,.80,wick);
@@ -194,9 +194,13 @@ function glows(geometrySource,uniforms,defines) {
   return result;
 }
 
-export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facades}) {
+export function lightMode() {
   const variant = Number(new URLSearchParams(location.search).get('m'));
-  const mode = [1,2,3,4,5].includes(variant) ? variant : 5;
+  return [1,2,3,4,5].includes(variant) ? variant : 5;
+}
+
+export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facades}) {
+  const mode = lightMode();
   if (mode === 1) return () => {};
   const autumn = mode === 5;
   const defines = autumn ? {AUTUMN:1} : {};
@@ -206,9 +210,9 @@ export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facad
   const waves=model.getObjectByName('Water');
   const hemi=scene.children.find(m=>m.isHemisphereLight);
   if (autumn) {
-    sunVector.set(502,153,243);
+    sunVector.set(502,195,344);
     sunlight.color.setHex(0xffbf73);
-    sunlight.intensity=5.1;
+    sunlight.intensity=6.2;
     // Reflected light from the square reaches the west front before direct sun.
     bounce.position.set(-5,1.2,-2.5);
     bounce.color.setHex(0xffdfc4);
