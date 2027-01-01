@@ -370,6 +370,17 @@ test('two cafe decks share geometry and stop a sprint without blocking the gap',
     assert.equal(mesh.count,2);
     assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite));
   }
+  // The lights hug the eaves and gable edges. Keep the tables clear.
+  const lights=group.getObjectByName('Cafe lights').geometry.attributes.position;
+  let eaves=false, gables=false;
+  for(let i=0;i<lights.count;i++){
+    const end=Math.abs(lights.getX(i))>4;
+    const edge=Math.abs(lights.getZ(i))>1.3;
+    assert.ok((end || edge) && lights.getY(i)>2.6);
+    eaves ||= edge;
+    gables ||= end;
+  }
+  assert.ok(eaves && gables);
   // The merged oak pieces use U + 2. Clamping out-of-range UVs
   // would smear the last texel along the deck or planter walls.
   const {uv,position}=group.getObjectByName('Cafe terraces').geometry.attributes;

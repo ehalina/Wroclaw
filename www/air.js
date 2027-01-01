@@ -146,7 +146,8 @@ const fog=`
       float vapour=0.;
       if(streetMist>0. && dist>1. && dir.y<.57){
         vapour=streetMist*banks(dir,dist)*smoothstep(1.,6.,dist)*(1.-smoothstep(.24,.57,dir.y));
-        band+=.27*vapour;
+        // Near wisps also catch some light along shaded shop fronts.
+        band+=(.27+.15*(1.-smoothstep(5.,19.,dist)))*vapour;
       }
       shade=mix(vec3(.44,.49,.56),vec3(.87,.75,.56),front);
       vec3 morning=vec3(1.,.79,.45);
@@ -286,7 +287,7 @@ export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facad
   const waves=model.getObjectByName('Water');
   const hemi=scene.children.find(m=>m.isHemisphereLight);
   if (summer) {
-    sunVector.set(502,229,286);
+    sunVector.set(502,212,324);
     sunlight.color.setHex(0xffdeaa);
     sunlight.intensity=5.35;
     bounce.position.set(-5,1.4,-3);
