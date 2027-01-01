@@ -122,9 +122,12 @@ test('missing linden atlas falls back to the original street trees',async ({page
   await expect(view).toBeVisible({timeout:15000});
 });
 
-test('brick view keeps the supplied west tower pose when comparing finishes',async ({page})=>{
+for(const [view,x,z,dx,dy,dz] of [
+  ['brick',24.467015708097257,-43.848557551530355,.8156246597447406,.5479977970664778,.1856201196706964],
+  ['masonry',66.75,-36.9,3*Math.cos(.15)/Math.sqrt(13),Math.sin(.15),-2*Math.cos(.15)/Math.sqrt(13)]
+]) test(`${view} view keeps the west tower pose when comparing finishes`,async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'});
-  await page.goto('/?katedra=brick');
+  await page.goto('/?katedra='+view);
   await expect(page.locator('#view')).toHaveAttribute('data-state','ready',{timeout:15000});
   const pose=await page.evaluate(async ()=>{
     Object.defineProperty(navigator,'clipboard',{
@@ -136,11 +139,11 @@ test('brick view keeps the supplied west tower pose when comparing finishes',asy
     document.querySelector('#toggle').click();
     return window.saved;
   });
-  expect(pose.position.x).toBeCloseTo(24.467015708097257,10);
-  expect(pose.position.y).toBeCloseTo(-43.848557551530355,10);
-  expect(pose.direction.x).toBeCloseTo(.8156246597447406,10);
-  expect(pose.direction.y).toBeCloseTo(.5479977970664778,10);
-  expect(pose.direction.z).toBeCloseTo(.1856201196706964,10);
+  expect(pose.position.x).toBeCloseTo(x,10);
+  expect(pose.position.y).toBeCloseTo(z,10);
+  expect(pose.direction.x).toBeCloseTo(dx,10);
+  expect(pose.direction.y).toBeCloseTo(dy,10);
+  expect(pose.direction.z).toBeCloseTo(dz,10);
   const {width,height}=page.viewportSize();
   const sample=()=>page.screenshot({clip:{x:Math.floor(width/2)-50,y:Math.floor(height/2)-50,width:100,height:100}});
   const painted=await sample();

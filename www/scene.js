@@ -32,6 +32,8 @@ const cathedralViews = new Map([
     target:[24.467015708097257+.8156246597447406,-43.848557551530355+.1856201196706964],
     pitch:Math.asin(.5479977970664778) }],
   ['west', { ...views[0], pitch:.38 }],
+  ['masonry', { x:66.75, z:-36.9, target:[69,-38.4], pitch:.15 }],
+  ['buttress', { x:64, z:-44, target:[68,-39.4], pitch:.43 }],
   ['portal', { x:60, z:-26, target:[70,-28], pitch:.48 }],
   ['north', { x:northX, z:northZ, target:[northX+.25643957853772037,northZ+.8302976683817096],
     pitch:Math.asin(.4948176678730189) }],

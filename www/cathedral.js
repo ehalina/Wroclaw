@@ -122,6 +122,14 @@ const base = /* glsl */ `
     if (kind==12) return vec3(.87,.675,.46)*(1.+dust*.63);
     if (kind==4 || kind==14) {
       vec2 p = st/vec2(.92,.394);
+      #ifdef LINDENS
+        // Four courses of brick fit one quoin. Keep the two footings
+        // and their copings aligned with the projecting plinth at 0.76 m.
+        if(retouch && kind==14 && abs(localSite.z)>4.65){
+          p.y=st.y/.38;
+          if(st.y>.76) p.y+=.5;
+        }
+      #endif
       p.x += .5*floor(p.y);
       float cut = max(joint(p.x,.006),joint(p.y,.014));
       relief -= .004*cut;
@@ -145,9 +153,54 @@ const paint = /* glsl */ `
     return smoothstep(.34,.82,cos(8.*atan(p.y,p.x)))*smoothstep(.33,.56,length(p));
   }
   #ifdef LINDENS
-    // K7. Preserve metre-scale UV and the actual brick courses in K2.
-    // Group unevenly fired bricks so the variation survives minification.
-    vec3 oldMasonry(vec3 colour, int kind, vec3 site, vec2 st, vec3 grain) {
+    // Alternate long faces and headers. Fade to K2's filtered courses when
+    // the joints get too small to resolve. All distances are in metres.
+    vec3 bond(vec3 base, vec2 st, float grain, float px, inout float relief, inout float finish){
+      float detail=1.-smoothstep(.012,.065,px);
+      if(detail<=0.) return base;
+      float y=st.y+.004*(grain-.44);
+      float row=floor(y/.095);
+      float x=st.x+.105*mod(row,2.)+.052*fleck(vec2(row,7.));
+      float pair=floor(x/.42);
+      float split=.27+.022*fleck(vec2(pair,row));
+      float u=mod(x,.42);
+      float header=step(split,u);
+      vec2 cell=vec2(2.*pair+header,row);
+      float fire=fleck(cell);
+      float wear=fleck(cell+31.);
+      float edge=min(min(u,.42-u),abs(u-split));
+      float bed=.0475-abs(mod(y,.095)-.0475);
+      float chip=smoothstep(.47,.63,grain+.13*(wear-.5));
+      float d=min(edge,bed)-.0045-.011*chip-.002*wear;
+      float w=max(.001,px*.4);
+      float face=smoothstep(-w,w,d);
+      float bevel=smoothstep(-.004-w,.01+w,d);
+      float grit=clamp(1.45*(grain-.44)+.71*(base.r-.33),-.35,.4);
+      vec3 clay=mix(vec3(.185,.048,.03),vec3(.46,.157,.075),fire);
+      float ash=smoothstep(.84,.99,wear)*(.45+.44*header);
+      clay=mix(clay,vec3(.096,.073,.064),ash);
+      vec3 lime=vec3(.38,.31,.234)*(.72+.24*grain);
+      vec3 surface=mix(lime,clay,face)*(1.+grit-.27*face*(1.-bevel));
+      relief=mix(relief,.003*grit+bevel*(.006+.004*fire-.003*chip),detail);
+      finish=mix(finish,.96-.13*face-.14*ash,detail);
+      return mix(base,surface,detail);
+    }
+
+    // Interlock limestone quoins with the brick returns of the bottom
+    // buttresses. westwork.py also uses BLOCK for the central porch.
+    float pierStone(vec3 site,float px){
+      bool north=site.z<0.;
+      float offset=site.x-(north ? 5.24 : 5.04);
+      float across=abs(site.z)-(north ? 8.12 : 8.43);
+      float inset=7.12-max(-offset,across);
+      float row=floor(site.y/.38+.5);
+      float reach=.24+.24*mod(row,2.)+.15*fleck(vec2(row,3.));
+      float foot=1.-smoothstep(.95-px,.95+px,site.y);
+      return max(foot,1.-smoothstep(reach-px,reach+px,inset));
+    }
+
+    vec3 oldMasonry(vec3 colour, inout int kind, vec3 site, vec2 st, vec3 grain,
+                    inout float relief, inout float finish) {
       float y=site.y;
       float tower=site.z<0. ? -8.12 : 8.43;
       float across=abs(site.z-tower);
@@ -159,26 +212,69 @@ const paint = /* glsl */ `
       float exposure=smoothstep(.32,.54,salt+.63*(drip-.3));
       float crust=texture2D(sandstone,face*vec2(.31,.59)+vec2(.63,.14)).g;
       float pits=smoothstep(.34,.53,crust+.51*(grain.g-.44));
-      if(kind==1){
-        vec2 group=st/vec2(.27,.095);
-        group.x+=floor(group.y)*.5;
-        float firing=(fleck(floor(group))-.5)*(1.-smoothstep(.72,2.,fwidth(group.y)));
+      float px=max(.0001,length(fwidth(st)));
+      bool pierBase=kind==14 && abs(site.z)>4.65;
+      if(kind==1 || pierBase){
+        float stone=0.;
+        vec3 block=colour;
+        if(pierBase){
+          stone=pierStone(site,px);
+          colour=texture2D(brick,st/vec2(2.72,2.66)).rgb*vec3(1.09,1.31,1.04);
+        }
+        float depth=relief;
+        colour=bond(colour,st,grain.g,px,relief,finish);
         float mortar=smoothstep(.14,.29,colour.g);
         vec3 clay=mix(vec3(.77,.77,.71),vec3(1.61,1.91,1.51),exposure);
         colour*=mix(clay,vec3(1.14,1.02,.85),mortar);
-        colour*=1.+.37*firing+.58*(pits-.5);
+        colour*=1.+.5*(pits-.5);
         // Soiling immediately below the projecting courses of the west towers.
         float ledge=nextLedge(y);
         float runoff=1.-smoothstep(.04,1.18,abs(ledge-y-.09+.74*(drip-.31)));
         float pier=smoothstep(2.28,2.82,across);
         float recess=1.-smoothstep(.04,.77,abs(across-2.53));
-        float west=front*smoothstep(3.,4.7,abs(site.z));
+        float side=smoothstep(12.,14.,abs(site.z))*(1.-smoothstep(9.,11.,site.x));
+        float west=max(front*smoothstep(3.,4.7,abs(site.z)),side);
+        float chalk=smoothstep(.46,.61,salt+.63*(grain.g-.44)+.12*damp);
+        colour=mix(colour,vec3(.39,.334,.27),chalk*(.22+.35*runoff));
+        if(pierBase){
+          float course=smoothstep(.75,.78,y)*(1.-smoothstep(.93,.97,y));
+          float groove=1.-smoothstep(.007,.021+px,abs(y-.82));
+          block*=vec3(.86,.85,.82)*(.76+.4*exposure);
+          block*=.67+.33*smoothstep(.94,.98,y)+.41*course-.33*groove;
+          colour=mix(colour,block,stone);
+          depth+=.019*course-.009*groove;
+          relief=mix(relief,depth+.012,stone);
+          if(stone<.5) kind=1;
+        }
         colour*=1.+west*(.13*pier-.56*runoff-.39*recess);
+        // A narrow carved band under the first projecting course.
+        float band=6.62-y;
+        if(west>0. && band>0. && band<.24){
+          vec2 p=vec2(mod(st.x,.21)-.105,band-.115);
+          // Four overlapping lobes, one per quadrant by reflection.
+          float hollow=length(abs(p)-vec2(.03));
+          float cut=(1.-smoothstep(.045-px,.059+px,hollow))*(1.-smoothstep(.015,.07,px));
+          float trim=west*smoothstep(0.,.03+px,.12-abs(band-.12));
+          colour=mix(colour,grain*vec3(.73,.65,.59)*(.91-.68*cut),trim);
+          relief+=trim*(.016-.014*cut);
+        }
       } else if(kind==2 || kind==3 || kind==4 || kind==14){
         float beds=joint((y+.13)/.46,.017);
         float stain=smoothstep(.32,.54,drip+.28*(.45-grain.g));
         colour*=mix(vec3(1.02,.92,.79),vec3(.54,.44,.33),stain);
-        colour*=1.+.52*(exposure-.5)+.39*(pits-.5)-.45*beds;
+        colour*=1.+.52*(exposure-.5)+.39*(pits-.5)-(kind==14 ? 0. : .45*beds);
+        float oxide=smoothstep(.38,.57,drip+.24*(crust-.45));
+        colour*=mix(vec3(1.),vec3(.43,.64,.59),oxide);
+        // A weathered drip edge on the tower string courses. Keep the
+        // raised lip bright and collect grime in the groove just below.
+        if((kind==2 || kind==3) && site.x<10. && abs(site.z)>3.){
+          float h=y-nextLedge(y);
+          float lip=1.-smoothstep(.017,.045+px,abs(h-.135));
+          float slot=1.-smoothstep(.008,.025+px,abs(h-.065));
+          float fade=1.-smoothstep(.04,.16,px);
+          colour*=1.+fade*(.46*lip-.71*slot);
+          relief+=fade*(.012*lip-.008*slot);
+        }
       } else if(kind==7){
         vec3 eye=normalize(vViewPosition);
         float sky=1.-abs(dot(normalize(vNormal),eye));
@@ -197,9 +293,13 @@ const paint = /* glsl */ `
       } else if(kind==11 || kind==15){
         colour*=vec3(1.8,1.63,1.27);
       }
+      if(kind==1 || kind==14 || kind==4){
+        float moss=smoothstep(.265,.42,drip+.38*(grain.g-.44))*damp;
+        colour=mix(colour,vec3(.077,.095,.044)*(.54+grain.g),moss*.87);
+      }
       return colour*mix(vec3(1.),vec3(.46,.51,.48),damp);
     }
-  #endif
+  #else
   #ifdef AUTUMN
   // Westwork coordinates match tower() and west_window() in westwork.py.
   vec3 westFinish(vec3 colour, int kind, vec3 site, float grain, float drip) {
@@ -236,9 +336,6 @@ const paint = /* glsl */ `
   }
   #endif
   vec3 painted(vec3 colour, int kind, vec3 site, vec2 st, vec3 grain) {
-    #ifdef LINDENS
-      return oldMasonry(colour,kind,site,st,grain);
-    #else
     float y = site.y;
     float u = site.x;
     float v = abs(site.z);
@@ -290,8 +387,8 @@ const paint = /* glsl */ `
       * (1.-smoothstep(12.8,site.z<0. ? 16.1 : 14.6,v));
     colour *= 1.-.51*max(west*(1.-smoothstep(2.,5.,u)),side);
     return max(vec3(.003),colour);
-    #endif
   }
+  #endif
 `;
 
 // Diffuse morning bounce from the open square, stronger on upper mouldings.
@@ -380,7 +477,11 @@ export function cathedralMaterial(maps, retouch, westLight) {
         vec3 grain = texture2D(sandstone,metres/1.83).rgb;
         float relief, finish;
         vec3 albedo = surfaceColour(kind,metres,grain,relief,finish);
-        diffuseColor.rgb = retouch ? painted(albedo,kind,localSite,metres,grain) : albedo;
+        #ifdef LINDENS
+          diffuseColor.rgb = retouch ? oldMasonry(albedo,kind,localSite,metres,grain,relief,finish) : albedo;
+        #else
+          diffuseColor.rgb = retouch ? painted(albedo,kind,localSite,metres,grain) : albedo;
+        #endif
       `)
       .replace('#include <opaque_fragment>',morning+'\n#include <opaque_fragment>')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(finish,.18,1.);')
