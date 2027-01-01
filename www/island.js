@@ -1,4 +1,3 @@
-import { cathedralLight } from './cathedral-light.js';
 import { crownRoad } from './road-profile.js';
 import { lightMode } from './air.js';
 import { katedralna } from './katedralna.js';
@@ -48,11 +47,10 @@ export async function loadIsland() {
   const surfaces = new Map([['Ground',paving(maps)], ['Bridges',bridgeDeck(maps)]]);
   const cathedral = model.getObjectByName('Cathedral');
   const retouch = {value:true};
-  let skin, westLight;
+  let skin;
   if (skinMaps && cathedral?.geometry.hasAttribute('_masonry') && cathedral.geometry.hasAttribute('uv')) {
     Object.assign(maps,skinMaps);
-    if(mode===6) westLight=cathedralLight(cathedral);
-    skin = cathedralMaterial(skinMaps,retouch,westLight);
+    skin = cathedralMaterial(skinMaps,retouch);
     surfaces.set('Cathedral',skin);
   } else if (skinMaps) {
     for (const map of Object.values(skinMaps)) map.dispose();
@@ -95,5 +93,5 @@ export async function loadIsland() {
     cathedral.material = mode===1 ? stone : skin;
     water.invalidate();
   }
-  return {model,map,water,westLight,scenery,maps,showSkin:skin && showSkin,skin};
+  return {model,map,water,scenery,maps,showSkin:skin && showSkin,skin};
 }

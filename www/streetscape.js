@@ -227,6 +227,30 @@ export function streetscape({decor,terrain}, leaves, granite, summer=false, atla
     mesh.name=name;
     mesh.receiveShadow=true;
     mesh.castShadow=shadow;
+    if(summer && name==='Lindens'){
+      // Dense, overlapping sprays otherwise make opaque discs. Group
+      // tiny gaps along the same sun ray in the cached depth pass.
+      mesh.customDepthMaterial=new THREE.MeshDepthMaterial({
+        depthPacking:THREE.RGBADepthPacking,map:leaves,alphaTest:.5,side:THREE.DoubleSide
+      });
+      mesh.customDepthMaterial.onBeforeCompile=shader=>{
+        const varying='varying vec2 canopyPlane;\n';
+        shader.vertexShader=varying+shader.vertexShader.replace('#include <project_vertex>',`
+          #include <project_vertex>
+          vec4 worldLeaf=modelMatrix*instanceMatrix*vec4(transformed,1.);
+          canopyPlane=(mat3(viewMatrix)*worldLeaf.xyz).xy;
+        `);
+        shader.fragmentShader=varying+shader.fragmentShader.replace('#include <alphatest_fragment>',`
+          #include <alphatest_fragment>
+          vec2 cell=canopyPlane*12.64+8192.;
+          vec3 scales=floor(cell.xxx*vec3(1.,.51,.19))+4099.*floor(cell.yyy*vec3(1.,.51,.19));
+          uvec3 seed=uvec3(scales)*1664525u+1013904223u;
+          seed=(seed^(seed>>16u))*2246822519u;
+          vec3 gaps=vec3(seed)/4294967295.;
+          if(dot(gaps,vec3(.48,.34,.18))>.706) discard;
+        `);
+      };
+    }
     group.add(mesh);
     const select=(x,z)=>{
       let n=0;

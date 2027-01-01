@@ -79,6 +79,48 @@ const fog=`
 
   #ifdef AVENUE_LIGHT
     uniform mat4 mistShadow;
+    // Reuse the sun depth map for both the receiver and the nearby
+    // patch of paving scattering light up onto a wall.
+    float sunAccess(vec3 point){
+      vec3 p=(mistShadow*vec4(point,1.)).xyz;
+      if(any(greaterThan(abs(p-.5),vec3(.5)))) return 0.;
+      return smoothstep(-.00018,.00002,textureLod(directionalShadowMap[0],p.xy,0.).r-p.z);
+    }
+    float diffuseAccess(vec3 point){
+      vec3 p=(mistShadow*vec4(point,1.)).xyz;
+      if(any(greaterThan(abs(p-.5),vec3(.49)))) return 0.;
+      vec2 d=vec2(.0024,.0016);
+      float a=textureLod(directionalShadowMap[0],p.xy-d,0.).r;
+      float b=textureLod(directionalShadowMap[0],p.xy+d,0.).r;
+      float c=textureLod(directionalShadowMap[0],p.xy+vec2(-d.x,d.y),0.).r;
+      float e=textureLod(directionalShadowMap[0],p.xy+vec2(d.x,-d.y),0.).r;
+      return dot(smoothstep(vec4(p.z-.001),vec4(p.z+.001),vec4(a,b,c,e)),vec4(.25));
+    }
+    vec3 windowSun(vec3 point,vec3 n,float strength){
+      vec3 ray=reflect(normalize(point-cameraPosition),n);
+      float spec=max(dot(ray,eastSun),0.);
+      float sky=smoothstep(.03,.7,ray.y);
+      float sun=sunAccess(point+n*.09)*smoothstep(0.,.16,dot(n,eastSun));
+      return strength*(vec3(.064,.094,.133)*sky+
+        vec3(1.,.76,.42)*sun*(.31*pow(spec,29.)+2.6*pow(spec,191.)));
+    }
+    vec3 sunReturn(vec3 point,vec3 n){
+      float y=max(point.y,0.);
+      vec3 gold=vec3(1.,.72,.42);
+      float sky=.26+.38*smoothstep(1.,33.,y);
+      if(y>14. || abs(n.y)>.9) return gold*sky;
+      vec2 foot=point.xz+n.xz*(2.3+.34*y);
+      float light=diffuseAccess(vec3(foot.x,.36,foot.y));
+      vec2 uv=foot*.17+vec2(.007,-.009)*secondsAir;
+      float sparkle=textureLod(weather,uv,0.).r;
+      float wave=smoothstep(.32,.68,sparkle+.12*sin(2.7*y+foot.x+secondsAir*.48));
+      // Broad secondary reflection from the upper storeys across the street.
+      vec2 opposite=point.xz+12.*n.xz;
+      float upper=diffuseAccess(vec3(opposite.x,10.+.42*y,opposite.y));
+      float wash=smoothstep(.43,.68,sparkle+.09*sin(2.4*y+foot.y+.55*secondsAir));
+      float pool=(1.-smoothstep(1.,14.,y))*(light*(.28+.86*wave)+upper*.69*wash);
+      return gold*(sky+pool);
+    }
     // Integrate direct light along the visible path only. The orthographic
     // sun projection lets us step through the cached shadow map in UV space.
     float litMist(vec3 dir,float dist) {
@@ -274,6 +316,14 @@ export function lightMode() {
   return [1,2,3,4,5,6].includes(variant) ? variant : 6;
 }
 
+// 15 September 2026, 09:00 CEST, 51.114 N 17.046 E. NOAA solar
+// equations give 114.93° true bearing. EPSG:2180 convergence is -1.52°.
+export function septemberSun(){
+  const elevation=T.MathUtils.degToRad(22.90);
+  const bearing=T.MathUtils.degToRad(114.93+1.52);
+  return new T.Vector3().setFromSphericalCoords(1,Math.PI/2-elevation,bearing).multiply(new T.Vector3(1,1,-1));
+}
+
 export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facades}) {
   const mode = lightMode();
   if (mode === 1) return () => {};
@@ -286,15 +336,13 @@ export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facad
   const waves=model.getObjectByName('Water');
   const hemi=scene.children.find(m=>m.isHemisphereLight);
   if (summer) {
-    sunVector.set(502,229,286);
-    sunlight.color.setHex(0xffdeaa);
-    sunlight.intensity=5.35;
-    bounce.position.set(-5,1.4,-3);
-    bounce.color.setHex(0xffecd4);
-    bounce.intensity=.74;
-    hemi.color.setHex(0xb9c8df);
-    hemi.groundColor.setHex(0xae9785);
-    hemi.intensity=.86;
+    sunVector.copy(septemberSun()).multiplyScalar(600);
+    sunlight.color.setHex(0xffd69a);
+    sunlight.intensity=5.75;
+    // Diffuse sky and ground irradiance only, no second beam or shadows.
+    hemi.color.setHex(0xc8d7f0);
+    hemi.groundColor.setHex(0xffd5aa);
+    hemi.intensity=1.35;
   } else if (autumn) {
     sunVector.set(502,195,344);
     sunlight.color.setHex(0xffbf73);
@@ -325,7 +373,7 @@ export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facad
     eastSun:{value:sunVector.clone().normalize()}, secondsAir:{value:0},
     weather:{value:maps.weather}, uncanny:{value:odd ? 1 : 0}
   };
-  const halo=mode>2 ? glows(src,shared,defines) : null;
+  const halo=mode>2 && !summer ? glows(src,shared,defines) : null;
   sky.material.dispose();
   sky.material=new T.ShaderMaterial({
     defines,uniforms:shared,side:T.BackSide,depthWrite:false,
@@ -356,7 +404,7 @@ export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facad
         .replace('#include <fog_vertex>', 'viewRayAir=mvPosition.xyz*mat3(viewMatrix);');
       const grade=m===facades
         ? 'gl_FragColor.rgb *= mix(vec3(.72,.786,.864),vec3(1.09,.92,.748),smoothstep(.0,18.,viewRayAir.y+cameraPosition.y));'
-        : m===src ? 'gl_FragColor.rgb*=vec3(1.25,1.04,.73);' : '';
+        : m===src && !summer ? 'gl_FragColor.rgb*=vec3(1.25,1.04,.73);' : '';
       const lit=summer && (mat.isMeshStandardMaterial || mat.isMeshLambertMaterial);
       const source=lit ? shader.fragmentShader.replace('void main() {',
         '#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0 && defined(SHADOWMAP_TYPE_BASIC)\n#define AVENUE_LIGHT\n#endif\n'+head+'\nvoid main() {') : head+shader.fragmentShader;
@@ -377,6 +425,6 @@ export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facad
     const axis=-48.42+.169*x+.255*Math.min(0,x+28.);
     shared.streetMist.value=summer ? (1-T.MathUtils.smoothstep(Math.abs(z-axis),10,23))
       *T.MathUtils.smoothstep(x,-117,-98)*(1-T.MathUtils.smoothstep(x,65,84)) : 0;
-    return shared.streetMist.value>0 && !still.matches;
+    return (shared.streetMist.value>0 || (summer && Math.hypot(x-72,z+28)<38)) && !still.matches;
   };
 }

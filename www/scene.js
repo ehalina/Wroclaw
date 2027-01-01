@@ -1,6 +1,6 @@
 import { roadLift } from './road-profile.js';
 import { buildingPicker } from './building-picker.js';
-import { morningAir } from './air.js';
+import { lightMode, morningAir } from './air.js';
 import { textureBytes } from './diagnostics.js';
 import * as THREE from './vendor/three/three.module.js';
 import { loadIsland, views } from './island.js';
@@ -18,6 +18,7 @@ const cathedralViews = new Map([
   ['planter', { x:.51, z:-51.62, target:[1.96,-53.19], pitch:-.56 }],
   ['avenue', { x:-98, z:-84.42, target:[-45,-59], pitch:.10 }],
   ['lantern', { x:8.25, z:-49.33, target:[10.75,-51.19], pitch:.08 }],
+  ['puddles', { x:-13.46, z:-53.97, target:[-6,-50.53], pitch:-.29 }],
   ['glint', { x:12, z:-46, target:[32,-42], pitch:-.32 }],
   ['leaves', { x:10, z:-49.1, target:[14,-49.6], pitch:-.5 }],
   ['lindens', { x:3.6, z:-46.8, target:[73,-34], pitch:.35 }],
@@ -85,7 +86,7 @@ function morningSky(sun) {
 }
 
 export async function createScene(canvas, context, requestFrame) {
-  const [{ model, map, water, westLight, scenery, maps, showSkin, skin }, atlas] = await Promise.all([loadIsland(),loadAtlas()]);
+  const [{ model, map, water, scenery, maps, showSkin, skin }, atlas] = await Promise.all([loadIsland(),loadAtlas()]);
   const facades = atlas && createFacades(atlas,map);
   const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
   renderer.info.autoReset = false;
@@ -111,10 +112,13 @@ export async function createScene(canvas, context, requestFrame) {
   renderer.shadowMap.type = THREE.BasicShadowMap;
   renderer.shadowMap.autoUpdate = false;
   const sky = morningSky(sunlight.position.clone().normalize());
-  const bounce = new THREE.DirectionalLight(0xffd7a3, .72);
-  bounce.position.set(-5, 3, -2);
+  const bounce = lightMode()===6 ? null : new THREE.DirectionalLight(0xffd7a3, .72);
+  if(bounce){
+    bounce.position.set(-5,3,-2);
+    scene.add(bounce);
+  }
   scene.fog = new THREE.Fog(0xffe8c6, 28, 430);
-  scene.add(sky,model,scenery.group,sunlight,sunlight.target,bounce,
+  scene.add(sky,model,scenery.group,sunlight,sunlight.target,
     new THREE.HemisphereLight(0xd3e4ff,0xffe0c3,1.76));
   if (facades) scene.add(facades);
   const pick = buildingPicker(scene,model,facades,map,camera,() => {
@@ -136,6 +140,11 @@ export async function createScene(canvas, context, requestFrame) {
     requestFrame();
   }
   const tickAir = morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facades});
+  // Snap the sun projection to its texel grid so small gaps in the
+  // canopy keep their world positions after a neighbourhood change.
+  const texel=(sunlight.shadow.camera.right-sunlight.shadow.camera.left)/shadowSize;
+  const across=new THREE.Vector3().crossVectors(camera.up,sunVector).normalize();
+  const vertical=new THREE.Vector3().crossVectors(sunVector,across).normalize();
   visit(views[0]);
   const inspection = cathedralViews.get(new URLSearchParams(location.search).get('katedra'));
   if (facades) facades.visible = false;
@@ -158,11 +167,11 @@ export async function createScene(canvas, context, requestFrame) {
     get elevation() { return map.terrain.datum + groundHeight(map.terrain,camera.position.x,camera.position.z); },
     inspect(point) { return inspectFacade(facades, model, camera, point); },
     resetInput: controls.reset,
-    restore() { westLight?.invalidate(); renderer.shadowMap.needsUpdate = true; water.invalidate(); },
+    restore() { renderer.shadowMap.needsUpdate = true; water.invalidate(); },
     resources() {
       const shadow = sunlight.shadow.map;
       const textures = new Set([shadow?.texture, shadow?.depthTexture, ...Object.values(maps),
-        ...water.textures,...(westLight?.textures ?? [])].filter(t=>t && renderer.properties.has(t)));
+        ...water.textures].filter(t=>t && renderer.properties.has(t)));
       scene.traverse(mesh => {
         const map = mesh.material?.map;
         if (map && renderer.properties.has(map)) textures.add(map);
@@ -184,12 +193,16 @@ export async function createScene(canvas, context, requestFrame) {
       const {x,z}=camera.position;
       if (scenery.refresh(x,z)) {
         sunlight.target.position.set(x,0,z);
-        sunlight.position.copy(sunlight.target.position).add(sunVector);
+        const aim=sunlight.target.position;
+        for(const axis of [across,vertical]){
+          const offset=aim.dot(axis);
+          aim.addScaledVector(axis,Math.round(offset/texel)*texel-offset);
+        }
+        sunlight.position.copy(aim).add(sunVector);
         renderer.shadowMap.needsUpdate=true;
       }
       const mist=tickAir(x,z);
       renderer.info.reset();
-      westLight?.update(renderer);
       const active=water.update(renderer,scene,camera,renderer.shadowMap.needsUpdate ||
         screensVisible!==facades?.visible);
       screensVisible=facades?.visible;
@@ -201,7 +214,6 @@ export async function createScene(canvas, context, requestFrame) {
     },
     dispose() {
       clearTimeout(waveTimer);
-      westLight?.dispose();
       water.dispose();
       for (const map of Object.values(maps)) map.dispose();
       controls.dispose();
@@ -212,6 +224,7 @@ export async function createScene(canvas, context, requestFrame) {
         if (mesh.isInstancedMesh) mesh.dispose();
         mesh.geometry.dispose();
         materials.add(mesh.material);
+        if(mesh.customDepthMaterial) materials.add(mesh.customDepthMaterial);
       });
       for (const material of materials) material.dispose();
       sunlight.shadow.dispose();
