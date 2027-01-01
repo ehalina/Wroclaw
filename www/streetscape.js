@@ -1,3 +1,4 @@
+import { oakBox, grassPatches } from './planters.js';
 import { lindenCards, treeTransition } from './linden-cards.js';
 import * as THREE from './vendor/three/three.module.js';
 import { mergeGeometries } from './vendor/three/utils/BufferGeometryUtils.js';
@@ -231,7 +232,7 @@ function contactShadow() {
   return disc;
 }
 
-export function streetscape({decor,terrain}, leaves, granite, summer=false, atlas=null) {
+export function streetscape({decor,terrain}, leaves, granite, summer=false, atlas=null, {oak,grass}={}) {
   const group = new THREE.Group();
   const solid = new THREE.MeshLambertMaterial({vertexColors:true});
   const foliage = new THREE.MeshLambertMaterial({
@@ -338,7 +339,12 @@ export function streetscape({decor,terrain}, leaves, granite, summer=false, atla
     const matrix=new THREE.Matrix4().makeRotationY(i*2.4).scale(vector(width,h,width*.90)).setPosition(x,base,z);
     return {matrix,street,color:new THREE.Color(palette[i%palette.length])};
   });
-  batch('Flower boxes',planter(summer),solid,boxes,78);
+  if(summer && oak && grass) {
+    const timber=oakBox(assembly(),oak);
+    const plants=grassPatches(assembly(),grass);
+    batch('Flower boxes',timber.geometry,timber.material,boxes,78);
+    batch('Planter grass',plants.geometry,plants.material,boxes,78,false);
+  } else batch('Flower boxes',planter(summer),solid,boxes,78);
   bark.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 wood;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\n wood=position;');

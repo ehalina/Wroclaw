@@ -253,3 +253,26 @@ test('summer linden cards reuse planter positions, keep shadow casters and exclu
   assert.equal(group.getObjectByName('Far trunks').instanceMatrix.count,
     decor.trees.length+decor.far.length-street.length);
 });
+
+test('summer timber planters and grass use the same positions and stay aligned after a walk',()=>{
+  const decor={...map.decor,trees:[...map.decor.trees,...map.decor.lindens]};
+  const textures={oak:new THREE.Texture(),grass:new THREE.Texture()};
+  const {group,refresh}=streetscape({...map,decor},new THREE.Texture(),new THREE.Texture(),true,null,textures);
+  const wood=group.getObjectByName('Flower boxes');
+  const cover=group.getObjectByName('Planter grass');
+  assert.equal(wood.material.map,textures.oak);
+  assert.equal(cover.material.map,textures.grass);
+  assert.ok(cover.material.alphaTest>0 && wood.castShadow && !cover.castShadow);
+  for(const [x,z] of [[2.55,-51.22],[197,-27],[38,-42]]){
+    refresh(x,z);
+    const nearby=decor.trees.filter(([u,v,,street])=>street && Math.hypot(u-x,v-z)<=78);
+    assert.equal(wood.count,nearby.length);
+    assert.equal(cover.count,wood.count);
+    assert.deepEqual(cover.instanceMatrix.array,wood.instanceMatrix.array);
+    const matrix=new THREE.Matrix4();
+    nearby.forEach(([u,v],i)=>{
+      wood.getMatrixAt(i,matrix);
+      assert.ok(Math.hypot(matrix.elements[12]-u,matrix.elements[14]-v)<.001);
+    });
+  }
+});
