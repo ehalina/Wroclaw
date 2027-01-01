@@ -332,12 +332,12 @@ export function streetscape({decor,terrain}, leaves, granite, summer=false, atla
 
   const boxes=[];
   const palette=[0xfff0c3,0xe5e8bd,0xaccda1,0xbed9b8,0xffcb76,0xb8daac];
-  const trees=[...decor.trees,...decor.far.map(([x,z,h,y])=>[x,z,h,0,y])].map(([x,z,h,street,y],i)=>{
+  const trees=[...decor.trees,...decor.far.map(([x,z,h,y])=>[x,z,h,0,y])].map(([x,z,h,street,y,side,angle],i)=>{
     const base=y ?? groundHeight(terrain,x,z);
-    if (street) boxes.push({matrix:new THREE.Matrix4().makeRotationY(x<70?-.17:.15).setPosition(x,base,z)});
+    if (street) boxes.push({matrix:new THREE.Matrix4().makeRotationY(angle==null ? (x<70 ? -.17 : .15) : -angle).setPosition(x,base,z)});
     const width=h*(street ? (summer ? .94:.82):1+.29*Math.sin(i*2.7));
     const matrix=new THREE.Matrix4().makeRotationY(i*2.4).scale(vector(width,h,width*.90)).setPosition(x,base,z);
-    return {matrix,street,color:new THREE.Color(palette[i%palette.length])};
+    return {matrix,street,side,angle,color:new THREE.Color(palette[i%palette.length])};
   });
   if(summer && oak && grass) {
     const timber=oakBox(assembly(),oak);

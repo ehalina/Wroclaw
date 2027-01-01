@@ -5,6 +5,7 @@ import random
 import shapely as geo
 from shapely import LineString, Point, box
 
+from avenue import avenue
 from geometry import coords, polygons
 
 
@@ -118,9 +119,5 @@ def scenery(data, island, houses, streets, foot, park, woods, water, bridges, la
     reeds = paths(ponds.buffer(.34,quad_segs=2).boundary.intersection(grassy).simplify(.08), .7)
     print('street trees',sum(t[3] for t in trees),'all trees',len(trees),'distant',len(far),
           'lamps',len(light),'fences',len(fence),'river railings',len(railing))
-    # Optional summer tubs between the permanent lindens and gas lamps.
-    lindens = [[x,round(-50.27+(x+10.92)*.17+side*5.06,2),h,1]
-               for x,h in [(8,6.1),(23,6.35),(34,6.24),(38.5,6.48)]
-               for side in (-1,1)]
-    return dict(lindens=lindens,curbs=curbs,railing=railing,fence=fence,hedges=hedges,lamps=light,
+    return dict(lindens=avenue(),curbs=curbs,railing=railing,fence=fence,hedges=hedges,lamps=light,
                 trees=trees,far=far,reeds=reeds)

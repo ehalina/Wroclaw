@@ -41,7 +41,7 @@ const cardProjection=`
   float metres=length(toEye);
   cardWeight=${distanceWeight};
   // Bias the plane toward the avenue. No angle wrap or time-dependent spin.
-  vec2 inward=normalize(vec2(-.17,1.))*treeSlot.y;
+  vec2 inward=treeSlot.yz;
   vec2 front=metres>.001 ? normalize(toEye/metres+.64*inward*cardWeight) : inward;
   vec2 right=vec2(front.y,-front.x);
   vec3 root=instanceMatrix[3].xyz;
@@ -65,19 +65,21 @@ const cardProjection=`
 // Assign by street order, independent of culling and the camera position.
 // Opposite rows start half a cycle apart.
 function treeSlots(trees) {
-  const slots=new Float32Array(trees.length*2);
+  const slots=new Float32Array(trees.length*3);
   const rows=[[],[]];
-  trees.forEach(({matrix},i)=>{
+  trees.forEach(({matrix,side,angle=.17},i)=>{
     const x=matrix.elements[12],z=matrix.elements[14];
-    rows[Number(z> -48.4+.17*x)].push({x,i});
+    rows[Number(side ? side>0 : z> -48.4+.17*x)].push({x,i,angle});
   });
   rows.forEach((row,side)=>{
-    row.sort((a,b)=>a.x-b.x).forEach(({i},n)=>{
-      slots[2*i]=(n+3*side)%6;
-      slots[2*i+1]=side ? -1 : 1;
+    row.sort((a,b)=>a.x-b.x).forEach(({i,angle},n)=>{
+      const inward=side ? -1 : 1;
+      slots[3*i]=(n+3*side)%6;
+      slots[3*i+1]=-Math.sin(angle)*inward;
+      slots[3*i+2]=Math.cos(angle)*inward;
     });
   });
-  return new T.InstancedBufferAttribute(slots,2);
+  return new T.InstancedBufferAttribute(slots,3);
 }
 
 export function lindenCards(atlas,trees) {
@@ -87,7 +89,7 @@ export function lindenCards(atlas,trees) {
   const material=new T.MeshBasicMaterial({map:atlas,alphaTest:.38,transparent:true});
   material.onBeforeCompile=shader=>{
     const head='varying float cardWeight;\n';
-    shader.vertexShader='attribute vec2 treeSlot;\n'+head+shader.vertexShader.replace('#include <project_vertex>',cardProjection);
+    shader.vertexShader='attribute vec3 treeSlot;\n'+head+shader.vertexShader.replace('#include <project_vertex>',cardProjection);
     shader.fragmentShader=head+shader.fragmentShader.replace('#include <alphatest_fragment>',
       `#include <alphatest_fragment>
        float mask=diffuseColor.g;

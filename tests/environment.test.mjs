@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import * as THREE from '../www/vendor/three/three.module.js';
 import { GLTFLoader } from '../www/vendor/three/loaders/GLTFLoader.js';
+import { summerTrees } from '../www/island.js';
 import { streetscape } from '../www/streetscape.js';
 import { groundHeight } from '../www/terrain.js';
 import { riverSurface } from '../www/water.js';
@@ -195,8 +196,18 @@ test('only nearby water reflects the scene, reusing a still view until invalidat
 
 test('summer tubs clear lamps and leave a continuous run along Katedralna', () => {
   const {trees,lindens,lamps}=map.decor;
-  assert.equal(lindens.length,8);
-  const decor={...map.decor,trees:[...trees,...lindens]};
+  const decor={...map.decor,trees:summerTrees(map.decor)};
+  assert.equal(lindens.length,54);
+  assert.equal(decor.trees.length,trees.length-11+lindens.length);
+  for (const sign of [-1,1]) {
+    const row=lindens.filter(t=>t[5]===sign);
+    assert.ok(row[0][0]>50 && row.at(-1)[0]<-90);
+    for(let i=1;i<row.length;i++){
+      const [x,z]=row[i], [u,v]=row[i-1];
+      if(sign<0 && x< -82 && u> -79) continue; // side street
+      assert.ok(Math.abs(Math.hypot(u-x,v-z)-6)<.45);
+    }
+  }
   const walls=islandWalls({...map,decor});
   for(const [x,z] of lindens){
     assert.ok(lamps.every(([u,v])=>Math.hypot(u-x,v-z)>2.7));
@@ -224,7 +235,7 @@ test('every selectable district range starts on its own footprint and covers the
 });
 
 test('summer linden cards reuse planter positions, keep shadow casters and exclude distant duplicates', () => {
-  const decor={...map.decor,trees:[...map.decor.trees,...map.decor.lindens]};
+  const decor={...map.decor,trees:summerTrees(map.decor)};
   const street=decor.trees.filter(t=>t[3]);
   const atlas=new THREE.Texture();
   const {group,refresh}=streetscape({...map,decor},new THREE.Texture(),new THREE.Texture(),true,atlas);
@@ -233,7 +244,7 @@ test('summer linden cards reuse planter positions, keep shadow casters and exclu
   const slots=cards.geometry.attributes.treeSlot;
   assert.equal(slots.count,street.length);
   for (const side of [-1,1]) {
-    const row=street.map(([x],i)=>({x,tile:slots.getX(i),side:slots.getY(i)}))
+    const row=street.map(([x],i)=>({x,tile:slots.getX(i),side:Math.sign(slots.getZ(i))}))
       .filter(t=>t.side===side).sort((a,b)=>a.x-b.x);
     assert.equal(new Set(row.map(t=>t.tile)).size,6);
     row.slice(1).forEach((t,i)=>assert.notEqual(t.tile,row[i].tile));
@@ -255,7 +266,7 @@ test('summer linden cards reuse planter positions, keep shadow casters and exclu
 });
 
 test('summer timber planters and grass use the same positions and stay aligned after a walk',()=>{
-  const decor={...map.decor,trees:[...map.decor.trees,...map.decor.lindens]};
+  const decor={...map.decor,trees:summerTrees(map.decor)};
   const textures={oak:new THREE.Texture(),grass:new THREE.Texture()};
   const {group,refresh}=streetscape({...map,decor},new THREE.Texture(),new THREE.Texture(),true,null,textures);
   const wood=group.getObjectByName('Flower boxes');

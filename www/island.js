@@ -17,6 +17,14 @@ export const views = [
   { title: 'Берег Одры', x: 155, z: 113, target: [153,265], pitch: 0 }
 ];
 
+export function summerTrees({trees,lindens}) {
+  // Replace only the old Katedralna tubs, preserving the other street rows.
+  if (!lindens?.length) return trees;
+  return trees.filter(([x,z,,street])=>
+    !(street && x>=-103 && x<=61.19 && z>=-94 && z<=-30)
+  ).concat(lindens);
+}
+
 export async function loadIsland() {
   const mode=lightMode();
   const useCards=mode===6 && new URLSearchParams(location.search).get('trees')!=='3d';
@@ -70,7 +78,7 @@ export async function loadIsland() {
     maps.grass=grass;
   }
   // Use the same positions for rendering and the collision grid.
-  if(mode===6 && map.decor.lindens) map.decor.trees.push(...map.decor.lindens);
+  if(mode===6) map.decor.trees=summerTrees(map.decor);
   const scenery = streetscape(map,maps.leaves,maps.granite,mode===6,atlas,maps);
   const streetFinish = {value:3};
   // The roof cut changes face offsets. Keep the original map immutable.

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createWalls, islandWalls, walk } from '../www/walk.js';
-import { views } from '../www/island.js';
+import { views, summerTrees } from '../www/island.js';
 import { groundHeight } from '../www/terrain.js';
 
 const map = JSON.parse(readFileSync(new URL('../www/island.json',import.meta.url)));
@@ -32,7 +32,7 @@ test('simple walls keep a gap on a sprint, slide, and block corners', () => {
   assert(pos.z < -7);
 });
 
-function follow(route,run) {
+function follow(route,run,walls=nearby) {
   const pos = { x:route[0][0], z:route[0][1] };
   let height = groundHeight(map.terrain,pos.x,pos.z);
   const speed = run ? 26.4 : 8.8;
@@ -41,7 +41,7 @@ function follow(route,run) {
     const length = Math.hypot(pos.x-x,pos.z-z);
     const steps = Math.ceil(length*30/speed);
     for (let i=0;i<steps;i++) {
-      walk(pos,yaw,0,1,length/steps/speed,nearby,run);
+      walk(pos,yaw,0,1,length/steps/speed,walls,run);
       const next = groundHeight(map.terrain,pos.x,pos.z);
       assert(Math.abs(next-height) < .3*length/steps, 'sharp step at ' + [pos.x,pos.z]);
       height = next;
@@ -84,5 +84,16 @@ test('all map starts are clear and sprinting stops at the portal, the bridge and
     // At the river the walker can keep sliding along a curved bank.
     for (let step=0; step<frames; step++) walk(pos,yaw,0,1,.025,nearby,true);
     assert(limit(pos),JSON.stringify({i,pos}));
+  }
+});
+
+test('the summer avenue keeps the bridge route and north turn open in both directions', () => {
+  const walls=islandWalls({...map,decor:{...map.decor,trees:summerTrees(map.decor)}});
+  for(const path of [
+    [[-151,-99],[-117,-91],[-82,-77],[-58,-65],[-35,-55],[-16,-52],[54,-35],[61,-38]],
+    [[-82,-77],[-79.5,-82.64],[-75.41,-100]]
+  ]) {
+    follow(path,false,walls);
+    follow([...path].reverse(),true,walls);
   }
 });

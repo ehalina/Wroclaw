@@ -5,7 +5,8 @@ const browser=await chromium.launch();
 try {
   const page=await browser.newPage();
   for(const name of ['oak','grass']){
-    const src=await readFile('non_runtime_assets/environment/'+name+'.png','base64');
+    const source=name==='oak' ? 'weathered-oak' : name;
+    const src=await readFile('non_runtime_assets/environment/'+source+'.png','base64');
     const cover=name==='grass' ? await readFile('non_runtime_assets/environment/clover.png','base64') : null;
     const url=await page.evaluate(async ({name,src,cover})=>{
       const image=new Image();

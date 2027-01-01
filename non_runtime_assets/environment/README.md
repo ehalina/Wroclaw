@@ -16,7 +16,7 @@
 
 ## Дубовые короба и трава
 
-01.01.2027 · OpenAI ImageGen. Команда `node scripts/island/planters.mjs` через Chromium из Playwright упаковывает [дуб](oak.png) в [WebP 768 × 768](../../www/environment/oak.webp). Шесть прозрачных пучков [травы](grass.png) и сплошной [клевер](clover.png) собраны в [атлас 960 × 960](../../www/environment/grass.webp). Верхние 400 пикселей занимают два ряда травы. Ниже идёт отступ 10 пикселей и участок клевера для вида сверху.
+01.01.2027 · OpenAI ImageGen. Команда `node scripts/island/planters.mjs` через Chromium из Playwright упаковывает [состаренный дуб](weathered-oak.png) в [WebP 768 × 768](../../www/environment/oak.webp). Шесть прозрачных пучков [травы](grass.png) и сплошной [клевер](clover.png) собраны в [атлас 960 × 960](../../www/environment/grass.webp). Верхние 400 пикселей занимают два ряда травы. Ниже идёт отступ 10 пикселей и участок клевера для вида сверху.
 
 ## Карты мощения
 

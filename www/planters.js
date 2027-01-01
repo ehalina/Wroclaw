@@ -21,7 +21,7 @@ function plank(length,height,depth,offset) {
 }
 
 export function oakBox(m,oak) {
-  const material=new T.MeshStandardMaterial({map:oak,vertexColors:true,roughness:.78});
+  const material=new T.MeshStandardMaterial({map:oak,vertexColors:true,roughness:.93});
   // A single draw includes the dark liner, forged corners and bolt heads.
   material.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
@@ -50,10 +50,10 @@ export function oakBox(m,oak) {
     m.add(place(cap,0,.326,front+.004),0xfff3da);
     for(const sign of [-1,1]){
       const x=sign*(side%2 ? .638 : .798);
-      hardware(place(new T.BoxGeometry(.128,.303,.012),x,.146,front+.035),0x373531);
+      hardware(place(new T.BoxGeometry(.128,.303,.012),x,.146,front+.035),0x2a2923);
       for(const y of [.048,.242]){
         const bolt=new T.CylinderGeometry(.013,.016,.01,6).rotateX(Math.PI/2);
-        hardware(place(bolt,x,y,front+.045),0x9d8159);
+        hardware(place(bolt,x,y,front+.045),0x75603c);
       }
     }
   }
@@ -109,7 +109,11 @@ export function grassPatches(m,atlas) {
     `);
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
       vec4 blades=texture2D(map,vMapUv,-.8);
-      diffuseColor.rgb*=blades.rgb;
+      // Carry the deep olive of the crowns through the shaded clover.
+      // Keep the pale petals and yellow-green tips in the sunlight.
+      float green=smoothstep(.002,.055,blades.g-blades.b);
+      vec3 olive=vec3(.75,.82,.39)*dot(blades.rgb,vec3(.24,.68,.08));
+      diffuseColor.rgb*=mix(blades.rgb,olive,.82*green);
       diffuseColor.a*=blades.a;
     `);
   };
