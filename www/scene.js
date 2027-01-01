@@ -13,6 +13,9 @@ const eyeHeight = 1.65;
 // Fixed inspection views, including the author's original direction in PLAN.md.
 const northX = 90.12530221466437, northZ = -75.04284682569686;
 const cathedralViews = new Map([
+  ['autumn', { x:42.71587085395266, z:-37.91825187949025,
+    target:[42.71587085395266+.8020573396864625,-37.91825187949025+.1279858094581683],
+    pitch:Math.asin(.583372656569034) }],
   ['west', { ...views[0], pitch:.38 }],
   ['portal', { x:60, z:-26, target:[70,-28], pitch:.48 }],
   ['north', { x:northX, z:northZ, target:[northX+.25643957853772037,northZ+.8302976683817096],

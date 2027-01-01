@@ -222,6 +222,16 @@ export function streetscape({decor,terrain}, leaves, granite) {
   const foliage = new THREE.MeshLambertMaterial({
     map:leaves,vertexColors:true,side:THREE.DoubleSide,alphaTest:.47
   });
+  foliage.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      #ifdef AUTUMN
+        float pigment=diffuseColor.g;
+        float amber=smoothstep(.04,.26,pigment);
+        diffuseColor.rgb=mix(vec3(2.6,.68,.14),vec3(2.1,1.42,.23),amber)*pigment;
+      #endif
+    `);
+  };
   const updates=[];
   // Populate a compact instance buffer per object type only when changing
   // neighbourhood. No per-frame edits to trees, ironwork or lamp positions.

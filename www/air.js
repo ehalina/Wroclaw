@@ -31,6 +31,9 @@ const common=`
   uniform float secondsAir;
   uniform float uncanny;
   vec3 horizonAir(float toward) {
+    #ifdef AUTUMN
+      return mix(vec3(.34,.455,.54),vec3(.94,.692,.46),toward);
+    #endif
     vec3 clear = mix(vec3(.38,.487,.58),vec3(.69,.708,.65),toward);
     vec3 old = mix(vec3(.204,.35,.404),vec3(.48,.56,.52),toward);
     return mix(clear,old,uncanny);
@@ -84,6 +87,14 @@ const fog=`
     #endif
     float low=1.-smoothstep(-.3,3.8,world.y);
     float band = .35*low*smoothstep(12.,82.,dist);
+    #ifdef AUTUMN
+      // Thin, low mist. Limit forward scattering on nearby backlit masonry.
+      depth=span*(.0011+.0041*crest+.007*aboveWater);
+      band*=.87;
+      shade=mix(shade,vec3(.40,.48,.54),.52*low);
+      base*=mix(vec3(.71,.81,.95),vec3(1.),smoothstep(.0,22.,world.y));
+      scatter*=.18+.59*smoothstep(42.,130.,dist);
+    #endif
     float trans=exp2(-depth-band-.0035*max(0.,span-115.));
     // Air is applied in linear colour before the original sRGB transform.
     base /= 1.+max(vec3(0.),base-.49)*(.42+.47*smoothstep(12.,112.,dist));
@@ -101,6 +112,9 @@ const skyFS=common+`
     s*=s;
     vec3 h=horizonAir(s);
     vec3 zen=mix(vec3(.090,.184,.307),vec3(.031,.088,.148),uncanny);
+    #ifdef AUTUMN
+      zen=vec3(.066,.17,.284);
+    #endif
     vec3 colour=mix(h,zen,1.-exp2(-4.2*alt));
     vec3 gold=vec3(1.,.615,.265);
     #ifdef SUNBREAK
@@ -114,6 +128,10 @@ const skyFS=common+`
       float veil=cloud*split;
       vec3 grey=mix(vec3(.27,.29,.327),vec3(.109,.13,.173),uncanny);
       vec3 light=mix(vec3(.791,.773,.72),vec3(.5,.485,.451),uncanny);
+      #ifdef AUTUMN
+        grey=vec3(.276,.292,.336);
+        light=vec3(.86,.785,.718);
+      #endif
       vec3 bank=mix(light,grey,smoothstep(.41,.70,density));
       bank*=1.+.42*(detail-.5);
       float flare=exp2(17.*(sunCos-1.));
@@ -131,10 +149,10 @@ const skyFS=common+`
   }
 `;
 
-function glows(geometrySource,uniforms) {
+function glows(geometrySource,uniforms,defines) {
   const geo=new T.PlaneGeometry(1,1);
   const mat=new T.ShaderMaterial({
-    uniforms,transparent:true,blending:T.AdditiveBlending,depthWrite:false,depthTest:true,
+    uniforms,defines,transparent:true,blending:T.AdditiveBlending,depthWrite:false,depthTest:true,
     vertexShader:`
       varying vec2 quad;
       varying float range;
@@ -157,6 +175,9 @@ function glows(geometrySource,uniforms) {
       void main(){
         float r=dot(quad,quad);
         float halo=exp2(-18.*r)*.245+exp2(-109.*r)*.57;
+        #ifdef AUTUMN
+          halo*=.48;
+        #endif
         float flicker=.90+.064*sin(wick*73.+secondsAir*2.75)+.028*sin(secondsAir*4.5+wick*8.);
         float bright=smoothstep(.15,.80,wick);
         float a=halo*(1.-smoothstep(.15,.245,r))*exp2(-.021*range)*flicker;
@@ -175,32 +196,47 @@ function glows(geometrySource,uniforms) {
 
 export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facades}) {
   const variant = Number(new URLSearchParams(location.search).get('m'));
-  const mode = [1,2,3,4].includes(variant) ? variant : 4;
+  const mode = [1,2,3,4,5].includes(variant) ? variant : 5;
   if (mode === 1) return () => {};
+  const autumn = mode === 5;
+  const defines = autumn ? {AUTUMN:1} : {};
   const odd = mode === 4;
   const src=scene.getObjectByName('Lantern glass');
   const originals=new Set();
   const waves=model.getObjectByName('Water');
   const hemi=scene.children.find(m=>m.isHemisphereLight);
-  if (mode > 2) sunVector.set(502,odd ? 159 : 221,259);
+  if (autumn) {
+    sunVector.set(502,153,243);
+    sunlight.color.setHex(0xffbf73);
+    sunlight.intensity=5.1;
+    // Reflected light from the square reaches the west front before direct sun.
+    bounce.position.set(-5,1.2,-2.5);
+    bounce.color.setHex(0xffdfc4);
+    bounce.intensity=1.07;
+    hemi.color.setHex(0xb7d2ef);
+    hemi.groundColor.setHex(0xb48b7d);
+    hemi.intensity=1.02;
+  } else {
+    if (mode > 2) sunVector.set(502,odd ? 159 : 221,259);
+    sunlight.color.setHex(odd ? 0xffc484 : 0xffd18b);
+    sunlight.intensity=odd ? 3 : mode===2 ? 3.3 : 4.7;
+    bounce.color.setHex(0x9dadcf);
+    bounce.intensity=odd ? .21 : .35;
+    hemi.color.setHex(odd ? 0x9eb7d5 : 0xb8c9ec);
+    hemi.groundColor.setHex(odd ? 0xa28783 : 0xc19d90);
+    hemi.intensity=odd ? .77 : mode===2 ? 1.38 : 1.04;
+  }
   sunlight.position.copy(sunlight.target.position).add(sunVector);
-  sunlight.color.setHex(odd ? 0xffc484 : 0xffd18b);
-  sunlight.intensity=odd ? 3 : mode===2 ? 3.3 : 4.7;
-  bounce.color.setHex(0x9dadcf);
-  bounce.intensity=odd ? .21 : .35;
-  hemi.color.setHex(odd ? 0x9eb7d5 : 0xb8c9ec);
-  hemi.groundColor.setHex(odd ? 0xa28783 : 0xc19d90);
-  hemi.intensity=odd ? .77 : mode===2 ? 1.38 : 1.04;
 
   maps.weather=weatherMap();
   const shared={
     eastSun:{value:sunVector.clone().normalize()}, secondsAir:{value:0},
     weather:{value:maps.weather}, uncanny:{value:odd ? 1 : 0}
   };
-  const halo=mode>2 ? glows(src,shared) : null;
+  const halo=mode>2 ? glows(src,shared,defines) : null;
   sky.material.dispose();
   sky.material=new T.ShaderMaterial({
-    uniforms:shared,side:T.BackSide,depthWrite:false,
+    defines,uniforms:shared,side:T.BackSide,depthWrite:false,
     vertexShader: 'varying vec3 vL; void main(){vL=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:(mode>2?'#define SUNBREAK\n':'')+skyFS
   });
@@ -209,9 +245,10 @@ export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facad
     const mat=m.material;
     if(originals.has(mat))return;
     originals.add(mat);
+    if (autumn) mat.defines={...mat.defines,...defines};
     const prev=mat.onBeforeCompile;
     const originalKey=mat.customProgramCacheKey();
-    mat.customProgramCacheKey=()=>originalKey+'|air'+Math.min(3,mode);
+    mat.customProgramCacheKey=()=>originalKey+'|air'+mode;
     mat.onBeforeCompile=function(shader,renderer){
       prev.call(this,shader,renderer);
       Object.assign(shader.uniforms,shared);

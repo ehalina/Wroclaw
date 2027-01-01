@@ -127,6 +127,43 @@ const base = /* glsl */ `
 // Storywalk colour pass. All variation is locked to the building in metres.
 // Use a second scale of the patina to break up large expanses of masonry.
 const paint = /* glsl */ `
+  #ifdef AUTUMN
+  // Westwork coordinates match tower() and west_window() in westwork.py.
+  vec3 westFinish(vec3 colour, int kind, vec3 site, float grain, float drip) {
+    float y=site.y;
+    float towerAxis=site.z<0. ? -8.12 : 8.43;
+    float across=abs(site.z-towerAxis);
+    if (kind==1) {
+      // Soot beneath string courses, washed edges on the stepped piers.
+      float ledge=y<10. ? 6.65 : y<17. ? 13.97 : y<25. ? 21.1 :
+        y<32. ? 28.16 : y<42. ? 37.1 : y<51. ? 46.24 : 56.45;
+      float runoff=1.-smoothstep(.0,1.27,abs(ledge-y+.6*(drip-.3)));
+      float worn=smoothstep(2.28,2.77,across);
+      vec2 block=vec2(site.z+.45*site.x,y);
+      float fire=texture2D(sandstone,block*vec2(.17,.28)).g;
+      vec3 clay=mix(vec3(.64,.62,.72),vec3(1.58,1.39,1.17),smoothstep(.25,.62,fire));
+      colour*=clay*mix(vec3(.92,.87,.94),vec3(1.25,1.24,1.12),worn);
+      colour*=1.-runoff*(.48+.65*(drip-.3));
+    } else if (kind==2 || kind==3 || kind==14) {
+      // Pale limestone with iron stains in pores and dark block joints.
+      float bed=joint((y+.13)/.46,.014);
+      float rust=smoothstep(.32,.54,drip+.28*(.45-grain));
+      colour*=mix(vec3(1.43,1.35,1.19),vec3(.86,.64,.45),rust)*(1.-.41*bed);
+    } else if (kind==7) {
+      // Ruby and amber insets follow the eight petals of the central rose.
+      vec2 p=vec2(site.z,y-19.86);
+      float radius=length(p);
+      float petal=cos(8.*atan(p.y,p.x));
+      float ruby=smoothstep(.34,.82,petal)*smoothstep(.33,.56,radius);
+      vec3 enamel=mix(vec3(.035,.154,.24),vec3(.58,.051,.021),ruby);
+      enamel=mix(enamel,vec3(.98,.46,.095),1.-smoothstep(.055,.105,abs(radius-1.48)));
+      colour=mix(colour,colour*.43+enamel*(.56+grain),1.-smoothstep(1.89,1.97,radius));
+    } else if (kind==11 || kind==15) {
+      colour*=vec3(1.73,1.44,.95);
+    }
+    return colour;
+  }
+  #endif
   vec3 painted(vec3 colour, int kind, vec3 site, vec2 st, vec3 grain) {
     float y = site.y;
     float u = site.x;
@@ -137,6 +174,10 @@ const paint = /* glsl */ `
     float bloom = smoothstep(.17,.48,wash+.56*(drip-.28));
     float tide = 1.-smoothstep(.08,1.54,y+1.54*(wash-.3)+2.5*(drip-.29));
     float fade = smoothstep(1.,27.,y);
+    #ifdef AUTUMN
+      float westFace=(1.-smoothstep(2.,4.,u))*(1.-smoothstep(13.,15.,v));
+      if (westFace>0.) colour=mix(colour,westFinish(colour,kind,site,grain.g,drip),westFace);
+    #endif
     float marks = .08+.93*(grain.g-.44)+1.14*(drip-.31);
     if (kind==7) {
       vec2 panes = vec2(st.x/.173+st.y/.246,st.x/.173-st.y/.246);

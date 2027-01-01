@@ -229,3 +229,13 @@
 [island]: https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/WFS/ModeleSiatkowe3D?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=gugik:SkorowidzModeleSiatkowe3D&COUNT=200&BBOX=51.113,17.041,51.117,17.049,urn:ogc:def:crs:EPSG::4326
 [pilot]: https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/WFS/ModeleSiatkowe3D?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=gugik:SkorowidzModeleSiatkowe3D&COUNT=200&BBOX=51.1136,17.0458,51.1148,17.0476,urn:ogc:def:crs:EPSG::4326
 [centre]: https://mapy.geoportal.gov.pl/wss/service/PZGIK/NMT/WFS/ModeleSiatkowe3D?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&TYPENAMES=gugik:SkorowidzModeleSiatkowe3D&COUNT=200&BBOX=51.1100,17.0299,51.1101,17.0300,urn:ogc:def:crs:EPSG::4326
+
+### Vaghen · ориентиры для K3
+
+01.01.2027, [Syberia: The World Before](https://store.steampowered.com/app/1410640/Syberia_The_World_Before/), Microids Studio Paris / Microids, 2022. Просмотр миниатюр Steam 600 × 338 для разбора палитры и света. Прав на изменение и выпуск этих кадров в платном приложении не получали. Изображения и модели из игры в проект не переносились. K3 использует карты K2 и собственный процедурный рисунок.
+
+| Кадр | SHA-256 миниатюры |
+|---|---|
+| [Трамвай](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1410640/ss_969cd4b17cd598dd9b0d4e7cd81b1dec8f615937.600x338.jpg?t=1796725336) | `bea1750b95bdc91e057b6afb9054de19d4174e7fcc82f111a3e469635869a7e4` |
+| [Проход](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1410640/ss_1b1fcceeaa0f8627b7d3161f8720b9fd4612f9b1.600x338.jpg?t=1796725336) | `240ef4776ab4d85179e16279316ffe10c2b0ca698970463a817d6da945e69028` |
+| [Арка](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1410640/ss_248d8d12b0b2c8ce68ab388d7bcaa15a89823f84.600x338.jpg?t=1796725336) | `ac31b7f8350c5bfbce7947721d54bf65f2d9dfd26376878c815238f24fcb7a8a` |
