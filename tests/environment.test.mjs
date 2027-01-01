@@ -1,3 +1,4 @@
+import { roadLift, crownRoad } from '../www/road-profile.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -31,6 +32,7 @@ test('only sustained slow rendering reduces pixel count and smooth motion restor
 
 test('ground cells bound every triangle and survive turning around and back', () => {
   const g=scene.getObjectByName('Ground').geometry.clone();
+  crownRoad(g);
   let offset=0;
   const p=new THREE.Vector3();
   for (const [count,x,y,z,u,v,w] of g.userData.cells) {
@@ -285,5 +287,53 @@ test('summer timber planters and grass use the same positions and stay aligned a
       wood.getMatrixAt(i,matrix);
       assert.ok(Math.hypot(matrix.elements[12]-u,matrix.elements[14]-v)<.001);
     });
+  }
+});
+
+test('fallen leaves follow the terrain and stay in place when revisiting the avenue',()=>{
+  const decor={...map.decor,trees:summerTrees(map.decor)};
+  const {group,refresh}=streetscape({...map,decor},new THREE.Texture(),new THREE.Texture(),true);
+  const leaves=group.getObjectByName('Fallen leaves');
+  assert.ok(leaves.isInstancedMesh && leaves.receiveShadow && !leaves.castShadow);
+  refresh(12,-46);
+  const count=leaves.count;
+  assert.ok(count>0);
+  const positions=leaves.instanceMatrix.array.slice(0,count*16);
+  let raised=0, centre=0;
+  for(let i=12;i<positions.length;i+=16){
+    const [x,y,z]=positions.subarray(i,i+3);
+    assert.ok(Math.hypot(x-12,z+46)<=44.001);
+    const lift=y-groundHeight(map.terrain,x,z)-roadLift(x,z);
+    assert.ok(lift>.005 && lift<.102);
+    if(lift>.03) raised++;
+    // Straight stretch along the surveyed street axis.
+    if(x>0 && Math.abs(z+50.27-(x+10.92)*.1692)<2) centre++;
+  }
+  assert.ok(raised>count*.05 && centre<count*.03);
+  refresh(197,-27);
+  assert.equal(leaves.count,0);
+  refresh(12,-46);
+  assert.equal(leaves.count,count);
+  assert.deepEqual(leaves.instanceMatrix.array.slice(0,count*16),positions);
+});
+
+test('Katedralna rises smoothly to the centre and leaves both gutters at grade',()=>{
+  const x=25.135,z=-44.17;
+  const angle=Math.atan2(12.2,72.11);
+  const height=d=>roadLift(x-d*Math.sin(angle),z+d*Math.cos(angle));
+  assert.ok(Math.abs(height(0)-.16)<1e-6);
+  for(const sign of [-1,1]){
+    assert.ok(height(0)>height(sign*1.5) && height(sign*1.5)>height(sign*3));
+    assert.equal(height(sign*3.4),0);
+  }
+  assert.equal(roadLift(61.19,-38.07),0);
+  const g=scene.getObjectByName('Ground').geometry.clone();
+  crownRoad(g);
+  const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+  for(let d=-3.2;d<=3.2;d+=.4){
+    const u=x-d*Math.sin(angle),v=z+d*Math.cos(angle);
+    const ray=new THREE.Raycaster(new THREE.Vector3(u,5,v),new THREE.Vector3(0,-1,0));
+    const [hit]=ray.intersectObject(mesh);
+    assert.ok(Math.abs(hit.point.y-groundHeight(map.terrain,u,v)-height(d))<.004);
   }
 });

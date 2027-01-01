@@ -248,7 +248,19 @@ async function scenePixels(page) {
   }})).toString('base64');
 }
 
+test('morning air moves at rest and respects reduced motion', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.goto('/?katedra=lindens&m=6');
+  await ready(page);
+  const first=await scenePixels(page);
+  await expect.poll(async()=>await scenePixels(page)!==first).toBe(true);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const still=await scenePixels(page);
+  expect(await scenePixels(page)===still).toBe(true);
+});
+
 test('WASD and left drag work together, release and blur stop input', async ({page}) => {
+  await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/');
   await ready(page);
   const view = () => scenePixels(page);
@@ -290,6 +302,7 @@ test('WASD and left drag work together, release and blur stop input', async ({pa
 
 test('two fingers keep their roles across the centre and stop on cancel', async ({page}, info) => {
   test.skip(info.project.name !== 'chromium-mobile', 'Multitouch input uses Chromium mobile emulation');
+  await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/');
   await ready(page);
   const session = await page.context().newCDPSession(page);

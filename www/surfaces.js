@@ -115,6 +115,7 @@ const relief = `
 const surface = `
   vec2 slope = vec2(0.);
   float finish = 1.;
+  float polish = 0.;
   vec2 p = site.xz * street;
   float depth = length(vViewPosition);
   float wash = sin(p.x*.33+p.y*.48)*sin(p.y*.82-p.x*.21);
@@ -157,6 +158,13 @@ const surface = `
       rock = base*tint*(1.+.98*tone)*(.11+.48*crown+.46*fields.r);
       if (gutter) rock *= .48;
       finish = fields.b;
+      #ifdef LINDENS
+        // Smooth the grazing reflection on worn stones, keep joints matte.
+        if(road && !deck){
+          finish=mix(finish,.54+.15*tone,.60*crown);
+          polish=crown*fields.r*(1.+tone);
+        }
+      #endif
     }
     // The west threshold steps over the paving. A small part of the
     // sloping B4 surface rises into the vestibule at the door sill.
@@ -198,6 +206,19 @@ function pavingMaterial(maps, bridge) {
       .replace('#include <normal_fragment_maps>',`
         vec2 perturbation = street*slope;
         normal = normalize(normal + mat3(viewMatrix)*vec3(perturbation.x,0.,perturbation.y));
+        #ifdef LINDENS
+          // Broad reflection of the bright eastern sky, visible even in
+          // building shade. Use the same stone normals as direct sunlight.
+          if(polish>0. && depth<34.){
+            vec3 eyeRay=normalize(vViewPosition);
+            vec3 skyRay=transformDirectionByInverseViewMatrix(reflect(-eyeRay,normal),viewMatrix);
+            float glint=max(0.,dot(skyRay,normalize(vec3(1.,.345,-.042))));
+            float sheen=pow(glint,mix(94.,26.,finish));
+            float grazing=1.-clamp(dot(eyeRay,normal),0.,1.);
+            totalEmissiveRadiance+=vec3(1.,.79,.52)*(.86*sheen*polish*grazing
+              *(1.-smoothstep(12.,34.,depth)));
+          }
+        #endif
       `);
   };
   return material;

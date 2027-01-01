@@ -1,3 +1,4 @@
+import { fallenLeaves } from './fallen-leaves.js';
 import { oakBox, grassPatches } from './planters.js';
 import { lindenCards, treeTransition } from './linden-cards.js';
 import * as THREE from './vendor/three/three.module.js';
@@ -239,11 +240,19 @@ export function streetscape({decor,terrain}, leaves, granite, summer=false, atla
     map:leaves,vertexColors:true,side:THREE.DoubleSide,alphaTest:.47
   });
   foliage.onBeforeCompile=shader=>{
+    shader.vertexShader='varying float sunSide;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vec3 root=instanceMatrix[3].xyz;
+      sunSide=dot((mat3(instanceMatrix)*position).xz/instanceMatrix[1].y,vec2(.55,.835))
+        +.085*sin(root.x*3.71+root.z);`);
+    shader.fragmentShader='varying float sunSide;\n'+shader.fragmentShader;
     shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       #ifdef LINDENS
         float light=smoothstep(.006,.176,diffuseColor.g);
+        float yellow=smoothstep(.04,.31,sunSide+.10*light);
         diffuseColor.rgb=diffuseColor.g*mix(vec3(.27,.46,.15),vec3(.91,1.13,.37),light);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(2.46,1.55,.18)*diffuseColor.g,yellow);
       #endif
       #ifdef AUTUMN
         float pigment=diffuseColor.g;
@@ -330,6 +339,10 @@ export function streetscape({decor,terrain}, leaves, granite, summer=false, atla
   }));
   batch('Kerbstones',kerbGeometry(),kerbMaterial(granite),stones,62);
 
+  if(summer) {
+    const fallen=fallenLeaves(decor.trees,terrain);
+    batch('Fallen leaves',fallen.geometry,fallen.material,fallen.items,44,false);
+  }
   const boxes=[];
   const palette=[0xfff0c3,0xe5e8bd,0xaccda1,0xbed9b8,0xffcb76,0xb8daac];
   const trees=[...decor.trees,...decor.far.map(([x,z,h,y])=>[x,z,h,0,y])].map(([x,z,h,street,y,side,angle],i)=>{

@@ -57,6 +57,46 @@ const common=`
 `;
 
 const fog=`
+  #ifdef LINDENS
+    uniform float streetMist;
+    // Two drifting scales in world space keep wisps independent of the eye.
+    float banks(vec3 dir,float dist){
+      float reach=min(dist,42.);
+      float density=0.;
+      for(int i=0;i<6;i++){
+        vec3 p=cameraPosition+dir*(reach*(float(i)+.5)/6.);
+        vec2 wind=p.xz-vec2(.39,.085)*secondsAir;
+        float roll=textureLod(weather,wind*.029+vec2(.11,.29),1.).r;
+        vec2 curl=wind*.056+vec2(.005,-.004)*secondsAir+vec2(.04,-.085)*p.y;
+        float wisps=textureLod(weather,curl+roll*.23,1.).r;
+        float cloud=smoothstep(.33,.68,roll*.61+wisps*.39);
+        density+=cloud*(1.-smoothstep(.2,1.45+2.65*cloud,p.y));
+      }
+      return density*(reach/252.);
+    }
+  #endif
+
+  #ifdef AVENUE_LIGHT
+    uniform mat4 mistShadow;
+    // Integrate direct light along the visible path only. The orthographic
+    // sun projection lets us step through the cached shadow map in UV space.
+    float litMist(vec3 dir,float dist) {
+      float reach=min(dist,54.);
+      vec3 start=(mistShadow*vec4(cameraPosition,1.)).xyz;
+      vec3 delta=mat3(mistShadow)*dir*reach;
+      float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837))));
+      float light=0.;
+      for(int i=0;i<14;i++){
+        float t=(float(i)+jitter)/14.;
+        vec3 p=start+t*delta;
+        float z=textureLod(directionalShadowMap[0],p.xy,0.).r;
+        float height=cameraPosition.y+dir.y*(t*reach);
+        light+=smoothstep(p.z-.0005,p.z+.001,z)*(1.-smoothstep(3.,16.,height));
+      }
+      return light*(reach/(14.*54.));
+    }
+  #endif
+
   vec3 air(vec3 base, vec3 ray) {
     float dist=length(ray);
     vec3 dir=ray/max(dist,.001);
@@ -99,11 +139,22 @@ const fog=`
       scatter*=.18+.59*smoothstep(42.,130.,dist);
     #endif
     #ifdef LINDENS
-      // Only distant surfaces catch the bright veil behind the avenue.
-      float backlight=smoothstep(.70,.995,dotSun);
-      depth=span*(.00061+.00064*crest+.003*aboveWater);
-      band*=.076;
-      scatter=vec3(1.,.844,.58)*backlight*backlight*smoothstep(23.,104.,dist)*.092;
+      float backlight=smoothstep(.57,.999,dotSun);
+      depth=span*(.00088+.0012*crest+.003*aboveWater);
+      band*=.13;
+      float vapour=0.;
+      if(streetMist>0. && dist>1. && dir.y<.57){
+        vapour=streetMist*banks(dir,dist)*smoothstep(1.,6.,dist)*(1.-smoothstep(.24,.57,dir.y));
+        band+=.27*vapour;
+      }
+      shade=mix(vec3(.44,.49,.56),vec3(.87,.75,.56),front);
+      vec3 morning=vec3(1.,.79,.45);
+      scatter=morning*backlight*(.036*smoothstep(12.,97.,dist)+(.021+.53*vapour)*beam);
+      #ifdef AVENUE_LIGHT
+        if(dotSun>.57 && dist>2.){
+          scatter+=morning*(.064+.42*high+vapour*(.55+1.15*high))*backlight*litMist(dir,dist)*smoothstep(2.,8.,dist);
+        }
+      #endif
       base=mix(base,vec3(dot(base,vec3(.299,.587,.114))),.24);
       base*=mix(vec3(.68,.72,.76),vec3(1.03,1.,.96),smoothstep(.0,.47,max(base.r,base.g)));
     #endif
@@ -232,9 +283,9 @@ export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facad
   const waves=model.getObjectByName('Water');
   const hemi=scene.children.find(m=>m.isHemisphereLight);
   if (summer) {
-    sunVector.set(502,204,348);
-    sunlight.color.setHex(0xffe6bc);
-    sunlight.intensity=5.8;
+    sunVector.set(502,229,286);
+    sunlight.color.setHex(0xffdeaa);
+    sunlight.intensity=5.35;
     bounce.position.set(-5,1.4,-3);
     bounce.color.setHex(0xffecd4);
     bounce.intensity=.74;
@@ -266,6 +317,8 @@ export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facad
 
   maps.weather=weatherMap();
   const shared={
+    streetMist:{value:0},
+    mistShadow:{value:sunlight.shadow.matrix},
     eastSun:{value:sunVector.clone().normalize()}, secondsAir:{value:0},
     weather:{value:maps.weather}, uncanny:{value:odd ? 1 : 0}
   };
@@ -301,19 +354,26 @@ export function morningAir({scene,sky,sunlight,bounce,sunVector,model,maps,facad
       const grade=m===facades
         ? 'gl_FragColor.rgb *= mix(vec3(.72,.786,.864),vec3(1.09,.92,.748),smoothstep(.0,18.,viewRayAir.y+cameraPosition.y));'
         : m===src ? 'gl_FragColor.rgb*=vec3(1.25,1.04,.73);' : '';
-      shader.fragmentShader='varying vec3 viewRayAir;\n'+head+shader.fragmentShader
+      const lit=summer && (mat.isMeshStandardMaterial || mat.isMeshLambertMaterial);
+      const source=lit ? shader.fragmentShader.replace('void main() {',
+        '#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0 && defined(SHADOWMAP_TYPE_BASIC)\n#define AVENUE_LIGHT\n#endif\n'+head+'\nvoid main() {') : head+shader.fragmentShader;
+      shader.fragmentShader='varying vec3 viewRayAir;\n'+source
         .replace('#include <fog_fragment>','')
         .replace('#include <colorspace_fragment>',grade+'\n gl_FragColor.rgb=air(gl_FragColor.rgb,viewRayAir);\n#include <colorspace_fragment>');
     };
   });
   if (halo) scene.add(halo);
-  // Reuse the walk and water frames. No continuous render loop while idle.
+  // Request idle frames only near the avenue, unless motion is reduced.
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
   let previous=performance.now();
-  return ()=>{
+  return (x,z)=>{
     if (halo) halo.count=src.count;
     const now=performance.now();
     if (!still.matches) shared.secondsAir.value+=Math.min(.10,(now-previous)*.001);
     previous=now;
+    const axis=-48.42+.169*x+.255*Math.min(0,x+28.);
+    shared.streetMist.value=summer ? (1-T.MathUtils.smoothstep(Math.abs(z-axis),10,23))
+      *T.MathUtils.smoothstep(x,-117,-98)*(1-T.MathUtils.smoothstep(x,65,84)) : 0;
+    return shared.streetMist.value>0 && !still.matches;
   };
 }

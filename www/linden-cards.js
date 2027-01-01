@@ -55,6 +55,8 @@ const cardProjection=`
   float span=position.x*(.86+.04*seed)*mix(.82,1.,cardWeight);
   float depth=.025*relief+.20*(1.-cardWeight)*crown;
   world.xz+=h*(right*span+front*depth);
+  // Keep the first gold patches on the same side as the camera moves.
+  sunSide=dot((world.xz-root.xz)/h,vec2(.55,.835))+.085*seed;
   vec4 mvPosition=viewMatrix*vec4(world,1.);
   gl_Position=projectionMatrix*mvPosition;
   if(cardWeight<=0.) gl_Position=vec4(2.,2.,2.,1.);
@@ -88,14 +90,19 @@ export function lindenCards(atlas,trees) {
   geometry.boundingSphere=new T.Sphere(new T.Vector3(0,.5,0),.85);
   const material=new T.MeshBasicMaterial({map:atlas,alphaTest:.38,transparent:true});
   material.onBeforeCompile=shader=>{
-    const head='varying float cardWeight;\n';
+    const head='varying float cardWeight, sunSide;\n';
     shader.vertexShader='attribute vec3 treeSlot;\n'+head+shader.vertexShader.replace('#include <project_vertex>',cardProjection);
     shader.fragmentShader=head+shader.fragmentShader.replace('#include <alphatest_fragment>',
       `#include <alphatest_fragment>
        float mask=diffuseColor.g;
        float edge=.26+.43*abs(fract(vMapUv.x*3.)-.5)+.09*cos(fract(vMapUv.y*2.)*14.)+min(.24,mask*3.);
        diffuseColor.a=smoothstep(edge-.15,edge+.15,cardWeight);
-       if(diffuseColor.a<.01) discard;`);
+       if(diffuseColor.a<.01) discard;
+       vec2 leaf=fract(vMapUv*vec2(3.,2.));
+       float patchiness=.058*sin(leaf.x*33.+leaf.y*17.)+.047*cos(leaf.y*58.-leaf.x*11.);
+       float gold=smoothstep(.04,.31,sunSide+patchiness+.11*(leaf.y-.52)+min(.09,mask*.44));
+       gold*=smoothstep(.34,.52,leaf.y);
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(2.46,1.55,.18)*mask,gold);`);
   };
   const mesh=new T.InstancedMesh(geometry,material,trees.length);
   mesh.name='Linden cards';

@@ -1,3 +1,4 @@
+import { crownRoad } from './road-profile.js';
 import { lightMode } from './air.js';
 import { katedralna } from './katedralna.js';
 import * as THREE from './vendor/three/three.module.js';
@@ -41,6 +42,7 @@ export async function loadIsland() {
     })
   ]);
   const model = gltf.scene;
+  crownRoad(model.getObjectByName('Ground').geometry);
   const stone = new THREE.MeshLambertMaterial({ vertexColors:true, side:THREE.DoubleSide });
   const surfaces = new Map([['Ground',paving(maps)], ['Bridges',bridgeDeck(maps)]]);
   const cathedral = model.getObjectByName('Cathedral');

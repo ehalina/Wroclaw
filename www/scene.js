@@ -1,3 +1,4 @@
+import { roadLift } from './road-profile.js';
 import { buildingPicker } from './building-picker.js';
 import { morningAir } from './air.js';
 import { textureBytes } from './diagnostics.js';
@@ -16,6 +17,8 @@ const northX = 90.12530221466437, northZ = -75.04284682569686;
 const cathedralViews = new Map([
   ['planter', { x:.51, z:-51.62, target:[1.96,-53.19], pitch:-.56 }],
   ['avenue', { x:-98, z:-84.42, target:[-45,-59], pitch:.10 }],
+  ['glint', { x:12, z:-46, target:[32,-42], pitch:-.32 }],
+  ['leaves', { x:10, z:-49.1, target:[14,-49.6], pitch:-.5 }],
   ['lindens', { x:3.6, z:-46.8, target:[73,-34], pitch:.35 }],
   ['gables', { x:1, z:-47, target:[73,-30], pitch:.29 }],
   ['street', { x:23.46795465707999, z:-45.88158639680884,
@@ -117,7 +120,7 @@ export async function createScene(canvas, context, requestFrame) {
   const controls = createControls(canvas,camera,walls,requestFrame);
   let waveTimer, screensVisible;
   function stand(x,z) {
-    camera.position.set(x, groundHeight(map.terrain,x,z)+eyeHeight, z);
+    camera.position.set(x, groundHeight(map.terrain,x,z)+roadLift(x,z)+eyeHeight, z);
   }
   function visit(view) {
     controls.reset();
@@ -145,7 +148,8 @@ export async function createScene(canvas, context, requestFrame) {
 
   return {
     resize, visit, pick, map, camera, facades, showSkin,
-    get elevation() { return map.terrain.datum + camera.position.y - eyeHeight; },
+    // Diagnostics report the surveyed terrain independently of paving.
+    get elevation() { return map.terrain.datum + groundHeight(map.terrain,camera.position.x,camera.position.z); },
     inspect(point) { return inspectFacade(facades, model, camera, point); },
     resetInput: controls.reset,
     restore() { renderer.shadowMap.needsUpdate = true; water.invalidate(); },
@@ -177,14 +181,14 @@ export async function createScene(canvas, context, requestFrame) {
         sunlight.position.copy(sunlight.target.position).add(sunVector);
         renderer.shadowMap.needsUpdate=true;
       }
-      tickAir();
+      const mist=tickAir(x,z);
       renderer.info.reset();
       const active=water.update(renderer,scene,camera,renderer.shadowMap.needsUpdate ||
         screensVisible!==facades?.visible);
       screensVisible=facades?.visible;
       renderer.render(scene,camera);
-      if (active && !moving && !measuring && !document.querySelector('dialog[open]')) {
-        waveTimer=setTimeout(requestFrame,45);
+      if ((active || mist) && !moving && !measuring && !document.querySelector('dialog[open]')) {
+        waveTimer=setTimeout(requestFrame,active ? 45 : 55);
       }
       return renderer.info.render;
     },
