@@ -83,7 +83,7 @@ function morningSky(sun) {
 }
 
 export async function createScene(canvas, context, requestFrame) {
-  const [{ model, map, water, scenery, maps, showSkin, skin }, atlas] = await Promise.all([loadIsland(),loadAtlas()]);
+  const [{ model, map, water, westLight, scenery, maps, showSkin, skin }, atlas] = await Promise.all([loadIsland(),loadAtlas()]);
   const facades = atlas && createFacades(atlas,map);
   const renderer = new THREE.WebGLRenderer({ canvas, context, antialias: true });
   renderer.info.autoReset = false;
@@ -156,11 +156,11 @@ export async function createScene(canvas, context, requestFrame) {
     get elevation() { return map.terrain.datum + groundHeight(map.terrain,camera.position.x,camera.position.z); },
     inspect(point) { return inspectFacade(facades, model, camera, point); },
     resetInput: controls.reset,
-    restore() { renderer.shadowMap.needsUpdate = true; water.invalidate(); },
+    restore() { westLight?.invalidate(); renderer.shadowMap.needsUpdate = true; water.invalidate(); },
     resources() {
       const shadow = sunlight.shadow.map;
       const textures = new Set([shadow?.texture, shadow?.depthTexture, ...Object.values(maps),
-        ...water.textures].filter(t=>t && renderer.properties.has(t)));
+        ...water.textures,...(westLight?.textures ?? [])].filter(t=>t && renderer.properties.has(t)));
       scene.traverse(mesh => {
         const map = mesh.material?.map;
         if (map && renderer.properties.has(map)) textures.add(map);
@@ -187,6 +187,7 @@ export async function createScene(canvas, context, requestFrame) {
       }
       const mist=tickAir(x,z);
       renderer.info.reset();
+      westLight?.update(renderer);
       const active=water.update(renderer,scene,camera,renderer.shadowMap.needsUpdate ||
         screensVisible!==facades?.visible);
       screensVisible=facades?.visible;
@@ -198,6 +199,7 @@ export async function createScene(canvas, context, requestFrame) {
     },
     dispose() {
       clearTimeout(waveTimer);
+      westLight?.dispose();
       water.dispose();
       for (const map of Object.values(maps)) map.dispose();
       controls.dispose();

@@ -1,3 +1,5 @@
+import { RedFormat, UnsignedShortType } from './vendor/three/three.module.js';
+
 export function frameStats(intervals) {
   const sorted = [...intervals].sort((a, b) => a - b);
   const n = sorted.length;
@@ -70,14 +72,15 @@ export function createDiagnostics(gl) {
   };
 }
 
-// The island currently uses RGBA8 maps and a shadow target with 32-bit depth.
+// RGBA8 and depth32 on the island, R8 and depth16 for the west towers.
 export function textureBytes(texture) {
   let { width, height } = texture.image;
-  let bytes = width * height * 4;
+  const stride=texture.format===RedFormat ? 1 : texture.isDepthTexture && texture.type===UnsignedShortType ? 2 : 4;
+  let bytes = width * height * stride;
   while (texture.generateMipmaps && (width > 1 || height > 1)) {
     width = Math.max(1, width >> 1);
     height = Math.max(1, height >> 1);
-    bytes += width * height * 4;
+    bytes += width * height * stride;
   }
   return bytes;
 }
