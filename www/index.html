@@ -51,7 +51,14 @@
     </div>
     <audio id="ambient" src="./ambient.mp3" preload="none" loop></audio>
     <p id="sound-error" role="status" hidden>Не удалось включить звук</p>
-    <p id="controls"><kbd>WASD</kbd> ходьба <span>·</span> <kbd>Shift</kbd> бег <span>·</span> Зажмите левую кнопку для обзора <span>·</span> <kbd>M</kbd> карта <span>·</span> <kbd>F</kbd> фасады</p>
+    <form id="building-editor" hidden autocomplete="off">
+      <label for="building-name">Имя здания <small></small></label>
+      <button type="button" aria-label="Снять выделение">×</button>
+      <input id="building-name" maxlength="80" placeholder="Введите название">
+      <button type="submit">Сохранить</button>
+      <output aria-live="polite"></output>
+    </form>
+    <p id="controls"><kbd>WASD</kbd> ходьба <span>·</span> <kbd>Shift</kbd> бег <span>·</span> Зажмите левую кнопку для обзора <span>·</span> <kbd>M</kbd> карта <span>·</span> <kbd>F</kbd> фасады <span>·</span> Двойной клик по зданию — имя</p>
     <p id="facade-info" hidden aria-live="polite"><strong></strong><small></small></p>
     <div id="stick" hidden aria-hidden="true"><div></div></div>
     <section id="stats" hidden>

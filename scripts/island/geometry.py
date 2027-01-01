@@ -132,6 +132,10 @@ def export(path, groups):
         vertices = np.array(mesh.vertices, dtype='<f4').round(3)
         tris = vertices.reshape(-1, 3, 3)
         valid = np.linalg.norm(np.cross(tris[:,1]-tris[:,0], tris[:,2]-tris[:,0]), axis=1) > 1e-6
+        if name == 'District':
+            # Update cumulative building boundaries after degenerate faces drop.
+            counts = np.cumsum(valid)
+            mesh.ends = [int(counts[end-1]) for end in mesh.ends]
         vertices = tris[valid].reshape(-1,3)
         rgb = np.array(mesh.colors, dtype=np.uint32)[valid.repeat(3)]
         primitive = {}

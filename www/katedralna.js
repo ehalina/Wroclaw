@@ -13,6 +13,7 @@ const fronts = [
 
 export function katedralna(map,maps,finish,district,summer=false) {
   const positions=[], colours=[], indices=[], coords=[];
+  const ranges=[];
   let seed=9182;
   const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
   const limestone=0xe7cba0, oak=0x5d3522, iron=0x493830;
@@ -21,6 +22,7 @@ export function katedralna(map,maps,finish,district,summer=false) {
     if (!building) continue;
     const [,,[ring],base]=building;
     for(const start of starts) {
+      const edgeStart=indices.length/3;
       const edge=ring.findIndex(p=>p[0]===start);
       if(edge<0 || !ring[edge+1]) continue;
       const [x,z]=ring[edge], [endX,endZ]=ring[edge+1];
@@ -150,6 +152,7 @@ export function katedralna(map,maps,finish,district,summer=false) {
         wing(5,15,7.62,2,true);
         wing(15,count,11.12,3,false);
       }else wing(0,count,top,3,!north || start===-12.37);
+      ranges.push({id,first:edgeStart,end:indices.length/3});
       if(summer) continue;
       const leaves=[0xd1701b,0xffbb27,0xa54a11,0xe39c18,0x99912b];
       for(let i=0;i<length*14;i++){
@@ -162,6 +165,7 @@ export function katedralna(map,maps,finish,district,summer=false) {
   const geo=new T.BufferGeometry();
   for(const [key,data] of [['position',positions],['color',colours],['site',coords]])
     geo.setAttribute(key,new T.Float32BufferAttribute(data,3));
+  geo.userData.ranges=ranges;
   geo.setIndex(indices);
   geo.computeVertexNormals();
   const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});

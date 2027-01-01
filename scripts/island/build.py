@@ -126,6 +126,7 @@ def openings(mesh,p,h,floor):
 
 def houses(source, levels, island, terrain):
     district, distant, church = Mesh(), Mesh(), Mesh()
+    district.ends = []
     blocks, fences, other = [],[],[]
     rng = random.Random(26)
     missing = 0
@@ -171,6 +172,8 @@ def houses(source, levels, island, terrain):
             target = church if key=='CAA2' else district if near else distant
             target.vertices.extend((x,base+y,z) for x,y,z in model.vertices)
             target.colors.extend(model.colors)
+            if target is district:
+                district.ends.append(len(target.vertices)//3)
     print(len(blocks),'district buildings,',len(other),'background,',missing,'fallback heights')
     return dict(Cathedral=church,District=district,Beyond=distant),blocks,other,geo.union_all(fences)
 
@@ -230,10 +233,10 @@ def build(b1, b3):
     connected = next(p for p in polygons(limits) if p.contains(Point(0,-48)))
     barriers = [coords(r) for r in rings(connected.simplify(.42))]
     print('play area',round(connected.area),'m²,',sum(len(r)-1 for r in barriers),'barriers')
-    data = dict(origin=[E,N],boundary=outlines(island,.3)[0], barriers=barriers, buildings=blocks,
-                background=other, water=outlines(water,.75), park=outlines(park,.95), streets=lines,
-                terrain=terrain.map,decor=decor)
     export(OUTPUT/'island.glb',meshes)
+    data = dict(origin=[E,N],boundary=outlines(island,.3)[0], barriers=barriers, buildings=blocks,
+                districtEnds=meshes['District'].ends, background=other, water=outlines(water,.75), park=outlines(park,.95), streets=lines,
+                terrain=terrain.map,decor=decor)
     (OUTPUT/'island.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
 
 

@@ -9,8 +9,11 @@ export function lowerStreetRoof(geometry,origin,axis,from,to,eaves) {
   const u=p=>(p[0]-x)*dx+(p[2]-z)*dz;
   const d=p=>(p[0]-x)*dz-(p[2]-z)*dx;
   const planes=[p=>u(p)-from,p=>to-u(p),p=>.5-d(p),p=>p[1]-eaves+1.12*d(p)];
+  const ends=geometry.userData.ends;
+  let building=0;
   const kept=[],extra=[],tints=[];
   for(let i=0;i<position.count;i+=3){
+    if(ends && i===3*ends[building]) ends[building++]=kept.length/3;
     const tri=[i,i+1,i+2].map(j=>[position.getX(j),position.getY(j),position.getZ(j)]);
     if(planes.some(f=>tri.every(p=>f(p)<=0))){
       kept.push(i,i+1,i+2);
@@ -45,6 +48,7 @@ export function lowerStreetRoof(geometry,origin,axis,from,to,eaves) {
     data.set(tail,attr.array.length);
     geometry.setAttribute(name,new T.BufferAttribute(data,attr.itemSize,attr.normalized));
   }
+  if(ends) ends[building]=kept.length/3;
   geometry.setIndex(kept);
   geometry.computeVertexNormals();
 }

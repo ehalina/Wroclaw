@@ -335,3 +335,46 @@ dd { text-align: right; font: 12px ui-monospace, Menlo, monospace; }
 @media (max-width: 355px) {
   #katedra span { display: none; }
 }
+
+#building-editor {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--edge));
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: min(394px, 94vw);
+  background: #fffaf0f7;
+  border-radius: 20px;
+  padding: 10px 16px 16px;
+  box-shadow: 0 6px 26px #16262e40;
+}
+#building-editor label { font-weight: 650; }
+#building-editor small { color: #647274; margin-left: 6px; }
+#building-editor input {
+  font: inherit;
+  font-size: 16px;
+  border: 1px solid #94a4a4;
+  border-radius: 10px;
+  height: 42px;
+  padding: 0 10px;
+  min-width: 0;
+}
+#building-editor button[type=submit] {
+  background: #21383f;
+  color: white;
+  padding: 0 14px;
+  height: 42px;
+  border-radius: 12px;
+}
+#building-editor button[type=button] {
+  justify-self: end;
+  width: 36px;
+  height: 34px;
+  font-size: 24px;
+  background: transparent;
+}
+#building-editor output { grid-column: 1/-1; font-size: 14px; }
+#building-editor output:empty, #building-editor:not([hidden]) ~ #controls { display: none; }

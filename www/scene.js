@@ -1,3 +1,4 @@
+import { buildingPicker } from './building-picker.js';
 import { morningAir } from './air.js';
 import { textureBytes } from './diagnostics.js';
 import * as THREE from './vendor/three/three.module.js';
@@ -105,6 +106,10 @@ export async function createScene(canvas, context, requestFrame) {
   scene.add(sky,model,scenery.group,sunlight,sunlight.target,bounce,
     new THREE.HemisphereLight(0xd3e4ff,0xffe0c3,1.76));
   if (facades) scene.add(facades);
+  const pick = buildingPicker(scene,model,facades,map,camera,() => {
+    water.invalidate();
+    requestFrame();
+  });
   const walls = islandWalls(map);
   const budget = pixelBudget();
   const controls = createControls(canvas,camera,walls,requestFrame);
@@ -137,7 +142,7 @@ export async function createScene(canvas, context, requestFrame) {
   }
 
   return {
-    resize, visit, map, camera, facades, showSkin,
+    resize, visit, pick, map, camera, facades, showSkin,
     get elevation() { return map.terrain.datum + camera.position.y - eyeHeight; },
     inspect(point) { return inspectFacade(facades, model, camera, point); },
     resetInput: controls.reset,

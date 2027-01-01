@@ -14,10 +14,12 @@ function cuts(grid, x, z, dx, dz) {
 }
 
 export function screenGeometry({buildings,terrain}) {
+  const ranges = [];
   const positions = [], uv = [], indices = [], colors = [], strips = [];
   for (const panel of panels) {
     const { id, tile, wall:[x,z,endX,endZ], height } = panel;
-    const base = buildings.find(([key]) => key.split('-')[1] === id)[3];
+    const [key,,,base] = buildings.find(([key]) => key.split('-')[1] === id);
+    const first = indices.length/3;
     // Offset towards the street, clear of the model's window ledges but
     // inside the walking clearance. Winding hides the reverse of the print.
     const dx = endX-x, dz = endZ-z;
@@ -40,8 +42,10 @@ export function screenGeometry({buildings,terrain}) {
         strips.push(panel);
       }
     }
+    ranges.push({id:key,first,end:indices.length/3});
   }
   const geometry = new THREE.BufferGeometry();
+  geometry.userData.ranges = ranges;
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv,2));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));

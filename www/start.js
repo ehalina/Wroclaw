@@ -57,6 +57,7 @@ function syncSound() {
 sound.onclick = () => setSound(sound.getAttribute('aria-pressed') !== 'true');
 
 function updateFacades() {
+  if (selectedId) selectBuilding(null);
   const active = Boolean(scene.facades?.visible);
   facadeButton.disabled = !scene.facades;
   facadeButton.setAttribute('aria-pressed',String(active));
@@ -82,10 +83,73 @@ modes.forEach((button,index) => {
   };
 });
 
+const editor = document.getElementById('building-editor');
+const nameInput = document.getElementById('building-name');
+const feedback = editor.querySelector('output');
+const storageKey = 'tumski.buildingNames.v1';
+let selectedId;
+function readNames() {
+  const values = JSON.parse(localStorage.getItem(storageKey) || '[]');
+  return new Map(values.filter(([key,value]) => typeof key === 'string' && typeof value === 'string'));
+}
+function selectBuilding(point) {
+  facadeInfo.hidden = true;
+  selectedId = scene.pick(point);
+  editor.hidden = !selectedId;
+  if (!selectedId) return;
+  editor.querySelector('small').textContent = '№ ' + (scene.map.buildings.findIndex(([id]) => id === selectedId)+1);
+  feedback.textContent = '';
+  nameInput.value = '';
+  try {
+    nameInput.value = readNames().get(selectedId) || '';
+  } catch {
+    feedback.textContent = 'Хранилище имён недоступно';
+  }
+}
+editor.querySelector('button').onclick = () => selectBuilding(null);
+nameInput.oninput = () => { feedback.textContent = ''; };
+editor.onkeydown = event => {
+  event.stopPropagation();
+  if (event.key === 'Escape') selectBuilding(null);
+};
+editor.onsubmit = event => {
+  event.preventDefault();
+  if (!selectedId) return;
+  const name = nameInput.value.normalize().trim().replace(/\s+/gu,' ');
+  try {
+    const names = readNames();
+    for (const [id,value] of names) {
+      if (id !== selectedId && name && value.toLowerCase() === name.toLowerCase()) {
+        feedback.textContent = 'Это имя уже занято';
+        nameInput.focus();
+        return;
+      }
+    }
+    if (name) names.set(selectedId,name);
+    else names.delete(selectedId);
+    localStorage.setItem(storageKey,JSON.stringify([...names]));
+    nameInput.value = name;
+    nameInput.blur();
+    feedback.textContent = name ? 'Имя сохранено' : 'Имя удалено';
+  } catch {
+    feedback.textContent = 'Не удалось сохранить имя в браузере';
+  }
+};
+
+const pointAt = event => ({
+  x: 2*event.clientX/canvas.clientWidth - 1,
+  y: 1 - 2*event.clientY/canvas.clientHeight
+});
+let lastTouch, touchTime = -Infinity;
+canvas.addEventListener('dblclick', event => {
+  if (scene && event.button === 0 && !event.sourceCapabilities?.firesTouchEvents &&
+      event.timeStamp-touchTime>500) selectBuilding(pointAt(event));
+});
+
 // A short tap can inspect a print on either half of the touch controls.
 canvas.addEventListener('pointerdown', event => {
   facadeInfo.hidden = true;
-  tap = event.isPrimary && event.button === 0 && scene?.facades?.visible ? event : null;
+  tap = event.isPrimary && event.button === 0 && scene ? event : null;
 });
 canvas.addEventListener('pointermove', event => {
   if (tap && Math.hypot(event.clientX-tap.clientX,event.clientY-tap.clientY)>6) tap = null;
@@ -94,10 +158,19 @@ canvas.addEventListener('pointercancel', () => { tap = null; });
 canvas.addEventListener('pointerup', event => {
   if (tap?.pointerId !== event.pointerId) return;
   tap = null;
-  const panel = scene.inspect({
-    x: 2*event.clientX/canvas.clientWidth - 1,
-    y: 1 - 2*event.clientY/canvas.clientHeight
-  });
+  if (event.pointerType === 'touch') {
+    touchTime = event.timeStamp;
+    const previous = lastTouch;
+    lastTouch = event;
+    if (previous && event.timeStamp-previous.timeStamp<400 &&
+        Math.hypot(event.clientX-previous.clientX,event.clientY-previous.clientY)<24) {
+      lastTouch = null;
+      selectBuilding(pointAt(event));
+      return;
+    }
+  }
+  if (!scene.facades?.visible || selectedId) return;
+  const panel = scene.inspect(pointAt(event));
   if (!panel) return;
   facadeInfo.querySelector('strong').textContent = panel.title;
   facadeInfo.querySelector('small').textContent = panel.file + (panel.approximate ? ' · примерная привязка' : '');
@@ -296,6 +369,7 @@ async function start() {
     scene = await createScene(canvas, context, requestFrame);
     setupMap(scene);
     mapDialog.addEventListener('close', () => {
+      if (selectedId) selectBuilding(null);
       facadeInfo.hidden = true;
       refresh();
     });

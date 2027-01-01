@@ -206,3 +206,19 @@ test('summer tubs clear lamps and leave a continuous run along Katedralna', () =
   for(let i=0;i<20;i++) walk(point,-Math.atan(.17),1,0,.1,walls,true);
   assert.ok(point.x>51 && Math.abs(point.z+48.41-.17*point.x)<.01);
 });
+
+test('every selectable district range starts on its own footprint and covers the mesh', () => {
+  const {position} = scene.getObjectByName('District').geometry.attributes;
+  const blocks = map.buildings.filter(([id]) => !id.includes('-CAA2-'));
+  assert.equal(new Set(map.buildings.map(([id]) => id)).size,map.buildings.length);
+  assert.equal(map.districtEnds.length,blocks.length);
+  let first = 0;
+  blocks.forEach(([id,,rings],i) => {
+    const end = map.districtEnds[i]*3;
+    assert.ok(end>first && end<=position.count,id);
+    assert.ok(rings.flat().some(([x,z]) =>
+      Math.hypot(position.getX(first)-x,position.getZ(first)-z)<.03),id);
+    first = end;
+  });
+  assert.equal(first,position.count);
+});

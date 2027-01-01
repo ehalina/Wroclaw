@@ -15,6 +15,8 @@
 
 Для привязки объектов к рельефу используйте `Terrain.height(x,z)` при экспорте и `groundHeight(map.terrain,x,z)` в клиенте. Обе функции возвращают локальные метры относительно площади. [Исходники B4 и проверка высот](docs/tumski-3d/04-implementation.md#рельеф-острова).
 
+При изменении геометрии `District` сохраняйте соответствие треугольников зданиям через `island.json → districtEnds`. Новые фасады связывайте с исходными идентификаторами B3 через `geometry.userData.ranges` по примеру `www/katedralna.js`.
+
 Для оформления 3D-зданий Тумского острова используйте проектный скилл [`$skin-building`](.agents/skills/skin-building/SKILL.md) и [руководство по стилю Storywalk](docs/tumski-3d/STYLE.md).
 
 У меша `Cathedral` материал и UV связаны с [экспортёром](scripts/island/masonry.py) и [шейдером](www/cathedral.js). При изменениях сверять [карточку Katedra](docs/tumski-3d/buildings/2881C5D6-CAA2-CEB0-E053-CC2BA8C034D4.md), включая контрольный ракурс автора, три режима и возврат к нейтральному виду при ошибке загрузки.

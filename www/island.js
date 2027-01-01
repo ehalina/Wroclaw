@@ -56,6 +56,8 @@ export async function loadIsland() {
   if(mode===6 && map.decor.lindens) map.decor.trees.push(...map.decor.lindens);
   const scenery = streetscape(map,maps.leaves,maps.granite,mode===6);
   const streetFinish = {value:3};
+  // The roof cut changes face offsets. Keep the original map immutable.
+  model.getObjectByName('District').geometry.userData.ends = map.districtEnds?.slice();
   const fronts = skin && mode>=5 && katedralna(map,maps,streetFinish,model.getObjectByName('District').geometry,mode===6);
   if (fronts) model.add(fronts);
   function showSkin(mode) {
