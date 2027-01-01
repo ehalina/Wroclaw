@@ -4,7 +4,7 @@ import { morningAir } from './air.js';
 import { textureBytes } from './diagnostics.js';
 import * as THREE from './vendor/three/three.module.js';
 import { loadIsland, views } from './island.js';
-import { islandWalls } from './walk.js';
+import { islandWalls, clearTerraces } from './walk.js';
 import { createControls } from './controls.js';
 import { loadAtlas, createFacades, inspectFacade } from './facades.js';
 import { groundHeight } from './terrain.js';
@@ -138,7 +138,9 @@ export async function createScene(canvas, context, requestFrame) {
   }
   function visit(view) {
     controls.reset();
-    stand(view.x, view.z);
+    const start = {x:view.x,z:view.z};
+    clearTerraces(start,walls);
+    stand(start.x, start.z);
     const yaw = Math.atan2(view.x-view.target[0],view.z-view.target[1]);
     camera.rotation.set(view.pitch,yaw,0,'YXZ');
     requestFrame();

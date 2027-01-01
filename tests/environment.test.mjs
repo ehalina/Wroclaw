@@ -9,7 +9,7 @@ import { summerTrees } from '../www/island.js';
 import { streetscape } from '../www/streetscape.js';
 import { groundHeight } from '../www/terrain.js';
 import { riverSurface } from '../www/water.js';
-import { islandWalls, walk } from '../www/walk.js';
+import { clearTerraces, islandWalls, walk } from '../www/walk.js';
 import { visibleGround } from '../www/surfaces.js';
 import { pixelBudget } from '../www/scene.js';
 
@@ -402,7 +402,7 @@ test('two cafe decks share geometry and stop a sprint without blocking the gap',
     const c=Math.cos(a),s=Math.sin(a);
     const p={x:x+3*s,z:z-3*c};
     walk(p,-a-Math.PI,0,1,.1,walls,true);
-    assert.ok(Math.abs((p.x-x)*s-(p.z-z)*c-2.07)<.01);
+    assert.ok(Math.abs((p.x-x)*s-(p.z-z)*c-2.18)<.01);
   }
   const gap={x:-54.7,z:-60.82};
   walk(gap,0,0,0,.1,walls);
@@ -424,4 +424,37 @@ test('café vines keep the same orientation when viewed from opposite sides',()=
   assert.equal(garden.count,2);
   assert.deepEqual(garden.instanceMatrix.array,transforms);
   assert.deepEqual(garden.geometry.attributes.position.array,positions);
+});
+
+
+test('both solid cafés keep the eye outside foliage at corners, on a sprint and after a jump',()=>{
+  const walls=islandWalls({...map,decor:{...map.decor,trees:summerTrees(map.decor)}});
+  const {group}=streetscape(map,new THREE.Texture(),new THREE.Texture(),true,null,{creepers:new THREE.Texture()});
+  const bounds=new THREE.Box3();
+  for(const name of ['Cafe terraces','Cafe gardens','Cafe glass']){
+    const g=group.getObjectByName(name).geometry;
+    g.computeBoundingBox();
+    bounds.union(g.boundingBox);
+  }
+  for(const [x,z,a] of map.decor.terraces){
+    const c=Math.cos(a),s=Math.sin(a);
+    function check(p){
+      const u=(p.x-x)*c+(p.z-z)*s, v=(p.z-z)*c-(p.x-x)*s;
+      const dx=Math.max(0,bounds.min.x-u,u-bounds.max.x);
+      const dz=Math.max(0,bounds.min.z-v,v-bounds.max.z);
+      assert.ok(Math.hypot(dx,dz)>.65,JSON.stringify({x,z,u,v}));
+    }
+    const start={x,z};
+    clearTerraces(start,walls);
+    check(start);
+    for(let i=0;i<72;i++){
+      const angle=i*Math.PI/36;
+      const dx=Math.cos(angle),dz=Math.sin(angle);
+      const p={x:x+7*dx,z:z+7*dz};
+      for(let j=0;j<5;j++){
+        walk(p,0,-dx,dz,.1,walls,true);
+        check(p);
+      }
+    }
+  }
 });

@@ -7,10 +7,9 @@ const half=4, side=1.27, deck=.32;
 const iron=0x211e1d;
 const v=(x,y,z)=>new T.Vector3(x,y,z);
 
-export function terraceOutline([x,z,a]){
-  const c=Math.cos(a),s=Math.sin(a);
-  return [[-half,-side],[half,-side],[half,side],[-half,side],[-half,-side]]
-    .map(([u,w])=>[x+c*u-s*w,z+s*u+c*w]);
+// Allow for the climbing plants beyond the timber deck, even edge-on.
+export function terraceBounds([x,z,a]){
+  return {x,z,c:Math.cos(a),s:Math.sin(a),halfX:half+.42,halfZ:side+.25};
 }
 
 function furniture(m,x,board){
