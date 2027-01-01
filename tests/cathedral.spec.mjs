@@ -107,3 +107,17 @@ test('linden light preserves the west view and offers the autumn comparison', as
   expect(morning.equals(await view('&m=5'))).toBe(false);
   expect(morning.equals(await view('&m=4'))).toBe(false);
 });
+
+test('missing linden atlas falls back to the original street trees',async ({page})=>{
+  let requested=false;
+  await page.route('**/lindens.webp',route=>{
+    requested=true;
+    return route.abort();
+  });
+  await page.goto('/?katedra=lindens');
+  const view=page.locator('canvas[data-state=ready]');
+  await expect(view).toBeVisible({timeout:15000});
+  expect(requested).toBe(true);
+  await page.goto('/?katedra=lindens&trees=3d');
+  await expect(view).toBeVisible({timeout:15000});
+});

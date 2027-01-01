@@ -9,6 +9,9 @@
 | [stone](stone.png) | `3828985617492028ee62b488bcbc5d32eace261ec95001d20f0a523b3dd589c7` | [Брусчатка](../../www/environment/stone.webp), 1024 × 1024 |
 | [lawn](lawn.png) | `977ee88e4224840e1485fbf6861d7bee6415acfa83483767518afcf4d2dbbc26` | [Газон](../../www/environment/lawn.webp), 512 × 512 |
 | [canopy](canopy.png) | `bf6662433076f08e0661df1b3e2714f9423b02dddb1e925f76fd796453c45fb6` | [Листва](../../www/environment/canopy.webp), 512 × 512 |
+| [lindens](lindens.png) | `f8dad431e3da5bd1648ad710394de5a341a859dd3d0166c064b25b0d199ae4ab` | [Липы](../../www/environment/lindens.webp), 1536 × 1024 |
+
+01.01.2027 · Исключение для `lindens.png`. ImageGen восстановил две отдельные липы по присланному автором изображению улицы, включая перекрытые части крон. У освещённого дерева левая половина атласа, у теневого правая. Упаковка в Chromium через Canvas 2D в исходном размере с `toDataURL('image/webp', .94)` и сохранением прозрачности.
 
 ## Карты мощения
 

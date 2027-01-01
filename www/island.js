@@ -18,10 +18,13 @@ export const views = [
 ];
 
 export async function loadIsland() {
-  const [gltf, maps, skinMaps, map] = await Promise.all([
+  const mode=lightMode();
+  const useCards=mode===6 && new URLSearchParams(location.search).get('trees')!=='3d';
+  const [gltf, maps, skinMaps, atlas, map] = await Promise.all([
     new GLTFLoader().loadAsync('./island.glb'),
     surfaceMaps(),
     cathedralMaps(),
+    useCards ? new THREE.TextureLoader().loadAsync('./environment/lindens.webp').catch(()=>null) : null,
     fetch('./island.json').then(response => {
       if (!response.ok) throw new Error('Missing island map');
       return response.json();
@@ -51,10 +54,13 @@ export async function loadIsland() {
     if (!mesh.castShadow) mesh.renderOrder = 1;
   });
   const water = riverSurface(model.getObjectByName('Water'));
-  const mode=lightMode();
+  if (atlas) {
+    atlas.colorSpace=THREE.SRGBColorSpace;
+    maps.lindens=atlas;
+  }
   // Use the same positions for rendering and the collision grid.
   if(mode===6 && map.decor.lindens) map.decor.trees.push(...map.decor.lindens);
-  const scenery = streetscape(map,maps.leaves,maps.granite,mode===6);
+  const scenery = streetscape(map,maps.leaves,maps.granite,mode===6,atlas);
   const streetFinish = {value:3};
   // The roof cut changes face offsets. Keep the original map immutable.
   model.getObjectByName('District').geometry.userData.ends = map.districtEnds?.slice();

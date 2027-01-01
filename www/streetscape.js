@@ -1,3 +1,4 @@
+import { lindenCards, treeTransition } from './linden-cards.js';
 import * as THREE from './vendor/three/three.module.js';
 import { mergeGeometries } from './vendor/three/utils/BufferGeometryUtils.js';
 import { kerbGeometry, kerbMaterial } from './kerb.js';
@@ -230,7 +231,7 @@ function contactShadow() {
   return disc;
 }
 
-export function streetscape({decor,terrain}, leaves, granite, summer=false) {
+export function streetscape({decor,terrain}, leaves, granite, summer=false, atlas=null) {
   const group = new THREE.Group();
   const solid = new THREE.MeshLambertMaterial({vertexColors:true});
   const foliage = new THREE.MeshLambertMaterial({
@@ -250,25 +251,31 @@ export function streetscape({decor,terrain}, leaves, granite, summer=false) {
       #endif
     `);
   };
+  const bark=new THREE.MeshLambertMaterial({vertexColors:true});
   const updates=[];
   // Populate a compact instance buffer per object type only when changing
   // neighbourhood. No per-frame edits to trees, ironwork or lamp positions.
   function batch(name,geometry,mat,items,range,shadow=true,inner=0) {
     const mesh = new THREE.InstancedMesh(geometry,mat,items.length);
+    const flags=atlas && (mat===bark || mat===foliage) ?
+      new THREE.InstancedBufferAttribute(new Float32Array(items.length),1) : null;
+    if(flags) geometry.setAttribute('streetTree',flags);
     mesh.name=name;
     mesh.receiveShadow=true;
     mesh.castShadow=shadow;
     group.add(mesh);
     const select=(x,z)=>{
       let n=0;
-      for (const {matrix,color} of items) {
+      for (const {matrix,color,street} of items) {
         const pos=matrix.elements;
         const d=(pos[12]-x)**2+(pos[14]-z)**2;
         if (d>range*range || (inner && d<=inner*inner)) continue;
+        if(flags) flags.setX(n,street ? 1:0);
         mesh.setMatrixAt(n,matrix);
         if (color) mesh.setColorAt(n,color);
         n++;
       }
+      if(flags) flags.needsUpdate=true;
       mesh.count=n;
       mesh.visible=n>0;
       mesh.instanceMatrix.needsUpdate=true;
@@ -332,7 +339,6 @@ export function streetscape({decor,terrain}, leaves, granite, summer=false) {
     return {matrix,street,color:new THREE.Color(palette[i%palette.length])};
   });
   batch('Flower boxes',planter(summer),solid,boxes,78);
-  const bark=new THREE.MeshLambertMaterial({vertexColors:true});
   bark.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec3 wood;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\n wood=position;');
@@ -342,19 +348,25 @@ export function streetscape({decor,terrain}, leaves, granite, summer=false) {
         float grain=sin(u)*cos(.367*u+wood.y*10.)+.5*cos(u*.23-wood.y*42.);
         diffuseColor.rgb *= (.73+.3*grain)*smoothstep(-.125,.132,wood.y);`);
   };
+  if(atlas) {
+    group.add(lindenCards(atlas,trees.filter(t=>t.street)));
+    treeTransition(bark);
+    treeTransition(foliage);
+  }
   const detail = 94;
   batch('Trunks',trunk(),bark,trees,detail);
   batch('Lindens',crown(false,summer),foliage,trees.filter(t=>t.street),detail);
   batch('Foliage',crown(true),foliage,trees.filter(t=>!t.street),detail);
 
   // The farther rows need just a trunk and a pair of crossed crowns.
+  const farTrees=atlas ? trees.filter(t=>!t.street) : trees;
   const distant = assembly();
   for (const angle of [0,Math.PI/2]) {
     distant.add(new THREE.PlaneGeometry(.74,.67).rotateY(angle).translate(0,.68,0),0xe2edd7);
   }
-  batch('Far foliage',distant.finish(),foliage,trees,375,false,detail);
+  batch('Far foliage',distant.finish(),foliage,farTrees,375,false,detail);
   batch('Far trunks',new THREE.CylinderGeometry(.013,.031,.59,4,1,true).translate(0,.26,0),
-    new THREE.MeshLambertMaterial({color:0x5e4936}),trees,375,false,detail);
+    new THREE.MeshLambertMaterial({color:0x5e4936}),farTrees,375,false,detail);
   let cx=Infinity, cz=Infinity;
   function refresh(x,z) {
     if ((x-cx)**2+(z-cz)**2<100) return false;

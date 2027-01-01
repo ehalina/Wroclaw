@@ -222,3 +222,26 @@ test('every selectable district range starts on its own footprint and covers the
   });
   assert.equal(first,position.count);
 });
+
+test('summer linden cards reuse planter positions, keep shadow casters and exclude distant duplicates', () => {
+  const decor={...map.decor,trees:[...map.decor.trees,...map.decor.lindens]};
+  const street=decor.trees.filter(t=>t[3]);
+  const atlas=new THREE.Texture();
+  const {group,refresh}=streetscape({...map,decor},new THREE.Texture(),new THREE.Texture(),true,atlas);
+  const cards=group.getObjectByName('Linden cards');
+  assert.equal(cards.count,street.length);
+  assert.equal(cards.material.map,atlas);
+  assert.equal(cards.castShadow,false);
+  const matrix=new THREE.Matrix4();
+  street.forEach(([x,z],i)=>{
+    cards.getMatrixAt(i,matrix);
+    assert.ok(new THREE.Vector3().setFromMatrixPosition(matrix)
+      .distanceTo(new THREE.Vector3(x,groundHeight(map.terrain,x,z),z))<.001);
+  });
+  refresh(3.6,-46.8);
+  const crowns=group.getObjectByName('Lindens');
+  assert.ok(crowns.castShadow && crowns.count>0);
+  assert.ok(crowns.geometry.attributes.streetTree.array.slice(0,crowns.count).every(v=>v===1));
+  assert.equal(group.getObjectByName('Far trunks').instanceMatrix.count,
+    decor.trees.length+decor.far.length-street.length);
+});

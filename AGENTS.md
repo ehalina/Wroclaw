@@ -17,6 +17,8 @@
 
 При изменении геометрии `District` сохраняйте соответствие треугольников зданиям через `island.json → districtEnds`. Новые фасады связывайте с исходными идентификаторами B3 через `geometry.userData.ranges` по примеру `www/katedralna.js`.
 
+При проверке уличных лип в режиме `m=6` сравните `?katedra=lindens` с `?katedra=lindens&trees=3d`. Растровые силуэты, тени и столкновения привязаны к одним координатам стволов.
+
 Для оформления 3D-зданий Тумского острова используйте проектный скилл [`$skin-building`](.agents/skills/skin-building/SKILL.md) и [руководство по стилю Storywalk](docs/tumski-3d/STYLE.md).
 
 У меша `Cathedral` материал и UV связаны с [экспортёром](scripts/island/masonry.py) и [шейдером](www/cathedral.js). При изменениях сверять [карточку Katedra](docs/tumski-3d/buildings/2881C5D6-CAA2-CEB0-E053-CC2BA8C034D4.md), включая контрольный ракурс автора, три режима и возврат к нейтральному виду при ошибке загрузки.

@@ -150,7 +150,7 @@ test('local paving and leaves load once, pond ripples move with the camera at re
   const initial = await water();
   await expect.poll(async () => initial.equals(await water())).toBe(false);
   expect(textures.sort()).toEqual([
-    'canopy.webp','fans.png','granite.png','lawn.webp','setts.png','stone.webp'
+    'canopy.webp','fans.png','granite.png','lawn.webp','lindens.webp','setts.png','stone.webp'
   ]);
 });
 
