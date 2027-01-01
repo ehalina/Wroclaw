@@ -30,13 +30,14 @@ export function summerTrees({trees,lindens}) {
 export async function loadIsland() {
   const mode=lightMode();
   const useCards=mode===6 && new URLSearchParams(location.search).get('trees')!=='3d';
-  const [gltf, maps, skinMaps, atlas, oak, grass, map] = await Promise.all([
+  const [gltf, maps, skinMaps, atlas, oak, grass, creepers, map] = await Promise.all([
     new GLTFLoader().loadAsync('./island.glb'),
     surfaceMaps(),
     cathedralMaps(),
     useCards ? new THREE.TextureLoader().loadAsync('./environment/lindens.webp').catch(()=>null) : null,
     mode===6 ? new THREE.TextureLoader().loadAsync('./environment/oak.webp').catch(()=>null) : null,
     mode===6 ? new THREE.TextureLoader().loadAsync('./environment/grass.webp').catch(()=>null) : null,
+    useCards ? new THREE.TextureLoader().loadAsync('./environment/creepers.webp').catch(()=>null) : null,
     fetch('./island.json').then(response => {
       if (!response.ok) throw new Error('Missing island map');
       return response.json();
@@ -76,6 +77,11 @@ export async function loadIsland() {
     oak.colorSpace=THREE.SRGBColorSpace;
     oak.anisotropy=4;
     maps.oak=oak;
+  }
+  if(creepers) {
+    creepers.colorSpace=THREE.SRGBColorSpace;
+    creepers.anisotropy=4;
+    maps.creepers=creepers;
   }
   if(grass) {
     grass.colorSpace=THREE.SRGBColorSpace;

@@ -404,3 +404,18 @@ test('two cafe decks share geometry and stop a sprint without blocking the gap',
   refresh(155,113);
   assert.equal(group.getObjectByName('Cafe terraces').count,0);
 });
+
+test('café vines keep the same orientation when viewed from opposite sides',()=>{
+  const creepers=new THREE.Texture();
+  const {group,refresh}=streetscape(map,new THREE.Texture(),new THREE.Texture(),true,null,{creepers});
+  const garden=group.getObjectByName('Cafe gardens');
+  assert.equal(garden.material.map,creepers);
+  refresh(-65,-71);
+  assert.equal(garden.count,2);
+  const transforms=garden.instanceMatrix.array.slice();
+  const positions=garden.geometry.attributes.position.array.slice();
+  refresh(-56,-61);
+  assert.equal(garden.count,2);
+  assert.deepEqual(garden.instanceMatrix.array,transforms);
+  assert.deepEqual(garden.geometry.attributes.position.array,positions);
+});

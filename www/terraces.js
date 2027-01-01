@@ -72,7 +72,7 @@ function bulbs(){
   return mat;
 }
 
-export function cafeTerraces(locations,terrain,assembly,batch,oak,leaves){
+export function cafeTerraces(locations,terrain,assembly,batch,oak,leaves,creepers){
   const structure=assembly(), plants=assembly(), glow=assembly();
   const {box,bar,add}=structure;
   const items=locations.map(([x,z,a])=>({
@@ -83,7 +83,23 @@ export function cafeTerraces(locations,terrain,assembly,batch,oak,leaves){
   }
   let seed=812;
   const random=()=>((seed=seed*16807%2147483647)/2147483647);
+  // Bake each cutout into the terrace mesh. No camera-facing transform.
+  function vine(cell,x,y,z,w,h,yaw,tint=0xffffff){
+    const g=new T.PlaneGeometry(w,h);
+    const uv=g.attributes.uv;
+    for(let i=0;i<uv.count;i++){
+      uv.setXY(i,(cell%2+uv.getX(i))*.5,(1-Math.floor(cell/2)+uv.getY(i))*.5);
+    }
+    plants.add(g.rotateY(yaw).translate(x,y,z),tint);
+  }
   function shrub(x,y,z,r){
+    if(creepers){
+      const offset=random()*Math.PI;
+      for(let i=0;i<3;i++){
+        vine(random()<.72 ? 2:1,x,y,z,r*1.95,r*1.86,offset+i*Math.PI/3,0xa2b594);
+      }
+      return;
+    }
     for(let i=0;i<10;i++){
       const a=i*2.4;
       const sprig=new T.PlaneGeometry(r*1.49,r*1.56)
@@ -205,8 +221,30 @@ export function cafeTerraces(locations,terrain,assembly,batch,oak,leaves){
     for(let i=0;i<27;i++) light((i-13)*.30,2.348,sign*1.374);
     for(let i=-4;i<=4;i++) light(sign*4.06,2.72-.271*Math.abs(i*.285),i*.285);
   }
-  // Ivy overhangs the upper rails in irregular strands.
   for(const sign of [-1,1]){
+    if(creepers){
+      // Low spills over the street-facing planters, then the end rails.
+      const west=sign<0;
+      vine(west?2:3,sign*2.15,.59,-1.29,.94,.96,sign*.08);
+      vine(west?3:2,sign*2.72,.53,-1.3,.81,.97,Math.PI-sign*.09);
+      for(let i=0;i<3;i++){
+        vine(i===1?3:2,sign*3.97,.56,(i-1)*.73,.95,.94+i*.06,Math.PI/2+.065*(i-1));
+      }
+      vine(2,sign*3.54,.56,-1.23,.86,1.04,sign*.32);
+      vine(west?0:1,sign*3.21,1.04,-1.09,1.25,1.31,-sign*.43);
+      vine(2,sign*2.9,.61,-1.02,.76,.87,Math.PI/2+sign*.17);
+      // Two faces of each climbing plant meet at a fixed corner.
+      for(const dir of [-1,1]){
+        const cell=dir===sign ? 1:0;
+        vine(cell,sign*3.67,1.42,dir*1.13,1.44,2.1,sign*.18);
+        vine(1-cell,sign*3.9,1.35,dir*.68,1.32,1.96,Math.PI/2-dir*.15);
+        vine(2,sign*3.53,2.04,dir*1.15,.96,.75,dir*.24);
+      }
+      vine(1,sign*1.69,1.4,1.03,1.42,1.97,sign*.07);
+      vine(0,sign*.83,1.23,.99,1.08,1.63,Math.PI-sign*.11);
+      continue;
+    }
+    // Original hanging sprigs for the 3D-only and missing-atlas paths.
     for(let i=0;i<8;i++){
       const length=2+Math.floor(random()*5);
       const x=sign*2.37+(random()-.5)*1.13;
@@ -281,8 +319,12 @@ export function cafeTerraces(locations,terrain,assembly,batch,oak,leaves){
   const raised=m=>m.finish().translate(0,deck,0);
   batch('Cafe terraces',raised(structure),main,items,87);
   const garden=new T.MeshLambertMaterial({
-    map:leaves,side:T.DoubleSide,alphaTest:.42,vertexColors:true
+    map:creepers || leaves,side:T.DoubleSide,alphaTest:creepers ? .32:.42,vertexColors:true
   });
+  if(creepers){
+    garden.emissiveMap=creepers;
+    garden.emissive.setHex(0x514b41);
+  }
   garden.defines={CAFE_GARDEN:1};
   garden.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',filteredLight);

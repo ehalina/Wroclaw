@@ -188,7 +188,7 @@ function contactShadow() {
   return disc;
 }
 
-export function streetscape({decor,terrain}, leaves, granite, summer=false, atlas=null, {oak,grass}={}) {
+export function streetscape({decor,terrain}, leaves, granite, summer=false, atlas=null, {oak,grass,creepers}={}) {
   const group = new THREE.Group();
   const solid = new THREE.MeshLambertMaterial({vertexColors:true});
   const foliage = new THREE.MeshLambertMaterial({
@@ -249,7 +249,7 @@ export function streetscape({decor,terrain}, leaves, granite, summer=false, atla
     };
     updates.push(select);
   }
-  if(decor.terraces?.length) cafeTerraces(decor.terraces,terrain,assembly,batch,oak,leaves);
+  if(decor.terraces?.length) cafeTerraces(decor.terraces,terrain,assembly,batch,oak,leaves,creepers);
   function streetPosition([x,z]) {
     return new THREE.Matrix4().setPosition(x,groundHeight(terrain,x,z),z);
   }
