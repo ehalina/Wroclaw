@@ -121,3 +121,32 @@ test('missing linden atlas falls back to the original street trees',async ({page
   await page.goto('/?katedra=lindens&trees=3d');
   await expect(view).toBeVisible({timeout:15000});
 });
+
+test('brick view keeps the supplied west tower pose when comparing finishes',async ({page})=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/?katedra=brick');
+  await expect(page.locator('#view')).toHaveAttribute('data-state','ready',{timeout:15000});
+  const pose=await page.evaluate(async ()=>{
+    Object.defineProperty(navigator,'clipboard',{
+      value:{ writeText:async text=>{ window.saved=JSON.parse(text); } }
+    });
+    document.querySelector('#toggle').click();
+    await new Promise(requestAnimationFrame);
+    document.querySelector('#copy-view').click();
+    document.querySelector('#toggle').click();
+    return window.saved;
+  });
+  expect(pose.position.x).toBeCloseTo(24.467015708097257,10);
+  expect(pose.position.y).toBeCloseTo(-43.848557551530355,10);
+  expect(pose.direction.x).toBeCloseTo(.8156246597447406,10);
+  expect(pose.direction.y).toBeCloseTo(.5479977970664778,10);
+  expect(pose.direction.z).toBeCloseTo(.1856201196706964,10);
+  const {width,height}=page.viewportSize();
+  const sample=()=>page.screenshot({clip:{x:Math.floor(width/2)-50,y:Math.floor(height/2)-50,width:100,height:100}});
+  const painted=await sample();
+  const buttons=page.locator('#katedra button');
+  await buttons.nth(1).click();
+  await expect.poll(async()=>painted.equals(await sample())).toBe(false);
+  await buttons.nth(2).click();
+  await expect.poll(async()=>painted.equals(await sample())).toBe(true);
+});

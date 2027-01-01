@@ -47,6 +47,14 @@ const base = /* glsl */ `
     if (kind==1) {
       // 28 courses, about 95 mm per course, including lime mortar.
       vec3 fired = texture2D(brick,st/vec2(2.72,2.66)).rgb;
+      #ifdef LINDENS
+        // Uneven firing and pale, recessed lime joints on the original bond.
+        vec2 block=st/vec2(.544,.285);
+        float batch=(fleck(floor(block))-.5)*(1.-smoothstep(.65,1.3,length(fwidth(block))));
+        fired*=vec3(1.09,1.31,1.04)*(1.+batch*.35);
+        relief+=batch*.002;
+        finish-=batch*.13;
+      #endif
       float lime = smoothstep(.19,.35,fired.g);
       relief += .003*(fired.r-.32)-.005*lime;
       finish += .07*lime;
@@ -127,6 +135,70 @@ const base = /* glsl */ `
 // Storywalk colour pass. All variation is locked to the building in metres.
 // Use a second scale of the patina to break up large expanses of masonry.
 const paint = /* glsl */ `
+  // Masonry courses and the eight-petal rose follow westwork.py.
+  float nextLedge(float y){
+    return y<10. ? 6.65 : y<17. ? 13.97 : y<25. ? 21.1 :
+      y<32. ? 28.16 : y<42. ? 37.1 : y<51. ? 46.24 : 56.45;
+  }
+  float rubyPetal(vec2 p){
+    return smoothstep(.34,.82,cos(8.*atan(p.y,p.x)))*smoothstep(.33,.56,length(p));
+  }
+  #ifdef LINDENS
+    // K7. Preserve metre-scale UV and the actual brick courses in K2.
+    // Group unevenly fired bricks so the variation survives minification.
+    vec3 oldMasonry(vec3 colour, int kind, vec3 site, vec2 st, vec3 grain) {
+      float y=site.y;
+      float tower=site.z<0. ? -8.12 : 8.43;
+      float across=abs(site.z-tower);
+      float front=1.-smoothstep(2.,5.,site.x);
+      vec2 face=vec2(site.x+.91*site.z,y);
+      float salt=texture2D(sandstone,face*vec2(.21,.16)).g;
+      float drip=texture2D(copper,face*vec2(1.13,.14)).g;
+      float damp=1.-smoothstep(.2,2.4,y+2.7*(drip-.29));
+      float exposure=smoothstep(.32,.54,salt+.63*(drip-.3));
+      float crust=texture2D(sandstone,face*vec2(.31,.59)+vec2(.63,.14)).g;
+      float pits=smoothstep(.34,.53,crust+.51*(grain.g-.44));
+      if(kind==1){
+        vec2 group=st/vec2(.27,.095);
+        group.x+=floor(group.y)*.5;
+        float firing=(fleck(floor(group))-.5)*(1.-smoothstep(.72,2.,fwidth(group.y)));
+        float mortar=smoothstep(.14,.29,colour.g);
+        vec3 clay=mix(vec3(.77,.77,.71),vec3(1.61,1.91,1.51),exposure);
+        colour*=mix(clay,vec3(1.14,1.02,.85),mortar);
+        colour*=1.+.37*firing+.58*(pits-.5);
+        // Soiling immediately below the projecting courses of the west towers.
+        float ledge=nextLedge(y);
+        float runoff=1.-smoothstep(.04,1.18,abs(ledge-y-.09+.74*(drip-.31)));
+        float pier=smoothstep(2.28,2.82,across);
+        float recess=1.-smoothstep(.04,.77,abs(across-2.53));
+        float west=front*smoothstep(3.,4.7,abs(site.z));
+        colour*=1.+west*(.13*pier-.56*runoff-.39*recess);
+      } else if(kind==2 || kind==3 || kind==4 || kind==14){
+        float beds=joint((y+.13)/.46,.017);
+        float stain=smoothstep(.32,.54,drip+.28*(.45-grain.g));
+        colour*=mix(vec3(1.02,.92,.79),vec3(.54,.44,.33),stain);
+        colour*=1.+.52*(exposure-.5)+.39*(pits-.5)-.45*beds;
+      } else if(kind==7){
+        vec3 eye=normalize(vViewPosition);
+        float sky=1.-abs(dot(normalize(vNormal),eye));
+        colour=colour*(.72+.65*pits)+vec3(.042,.073,.098)*(.42+sky+exposure*.39);
+        colour*=1.-.49*joint(y/1.08,.039);
+        vec2 p=vec2(site.z,y-19.86);
+        float radius=length(p);
+        float ruby=rubyPetal(p);
+        vec3 enamel=mix(vec3(.036,.16,.22),vec3(.48,.088,.035),ruby);
+        colour=mix(colour,enamel*(.85+grain.g),front*(1.-smoothstep(1.84,1.96,radius)));
+      } else if(kind==8 || kind==9){
+        colour*=mix(vec3(.81,1.05,1.01),vec3(1.31,1.74,1.66),exposure);
+        colour*=1.-.51*joint(y/1.54,.034);
+      } else if(kind==10 || kind==6){
+        colour*=vec3(.88,.81,.76);
+      } else if(kind==11 || kind==15){
+        colour*=vec3(1.8,1.63,1.27);
+      }
+      return colour*mix(vec3(1.),vec3(.46,.51,.48),damp);
+    }
+  #endif
   #ifdef AUTUMN
   // Westwork coordinates match tower() and west_window() in westwork.py.
   vec3 westFinish(vec3 colour, int kind, vec3 site, float grain, float drip) {
@@ -135,8 +207,7 @@ const paint = /* glsl */ `
     float across=abs(site.z-towerAxis);
     if (kind==1) {
       // Soot beneath string courses, washed edges on the stepped piers.
-      float ledge=y<10. ? 6.65 : y<17. ? 13.97 : y<25. ? 21.1 :
-        y<32. ? 28.16 : y<42. ? 37.1 : y<51. ? 46.24 : 56.45;
+      float ledge=nextLedge(y);
       float runoff=1.-smoothstep(.0,1.27,abs(ledge-y+.6*(drip-.3)));
       float worn=smoothstep(2.28,2.77,across);
       vec2 block=vec2(site.z+.45*site.x,y);
@@ -153,8 +224,7 @@ const paint = /* glsl */ `
       // Ruby and amber insets follow the eight petals of the central rose.
       vec2 p=vec2(site.z,y-19.86);
       float radius=length(p);
-      float petal=cos(8.*atan(p.y,p.x));
-      float ruby=smoothstep(.34,.82,petal)*smoothstep(.33,.56,radius);
+      float ruby=rubyPetal(p);
       vec3 enamel=mix(vec3(.035,.154,.24),vec3(.58,.051,.021),ruby);
       enamel=mix(enamel,vec3(.98,.46,.095),1.-smoothstep(.055,.105,abs(radius-1.48)));
       colour=mix(colour,colour*.43+enamel*(.56+grain),1.-smoothstep(1.89,1.97,radius));
@@ -165,6 +235,9 @@ const paint = /* glsl */ `
   }
   #endif
   vec3 painted(vec3 colour, int kind, vec3 site, vec2 st, vec3 grain) {
+    #ifdef LINDENS
+      return oldMasonry(colour,kind,site,st,grain);
+    #else
     float y = site.y;
     float u = site.x;
     float v = abs(site.z);
@@ -216,7 +289,39 @@ const paint = /* glsl */ `
       * (1.-smoothstep(12.8,site.z<0. ? 16.1 : 14.6,v));
     colour *= 1.-.51*max(west*(1.-smoothstep(2.,5.,u)),side);
     return max(vec3(.003),colour);
+    #endif
   }
+`;
+
+// Diffuse morning bounce from the open square, stronger on upper mouldings.
+// Evaluate separately from albedo, using the relief normal and sky access.
+const morning = /* glsl */ `
+  #ifdef LINDENS
+    if(retouch){
+      vec3 n=transformDirectionByInverseViewMatrix(normal,viewMatrix);
+      float sunward=smoothstep(-.4,.84,dot(n,vec3(.2065,0.,.9784)));
+      float high=smoothstep(4.,48.,localSite.y);
+      float right=smoothstep(-11.,14.,localSite.z);
+      float openSky=smoothstep(.12,.95,fabric.y);
+      float tower=1.-smoothstep(10.,19.,localSite.x);
+      float stone=kind==2 || kind==3 || kind==14 ? 1. : 0.;
+      float carving=kind==3 ? .19 : 0.;
+      float slope=clamp(dot(n,normalize(vec3(-.72,.47,.54))),0.,1.);
+      float bounce=(.12+.30*high+.29*right+.51*sunward)*(.19+.81*slope);
+      bounce*=.32+.68*openSky;
+      float edge=smoothstep(1.8,4.6,localSite.z-(localSite.z<0. ? -8.12:8.43))
+        *smoothstep(3.,4.7,abs(localSite.z));
+      float rim=pow(sunward,3.)*(.25+.75*high);
+      bounce+=.44*edge*(.23+.77*high)*openSky+.36*rim;
+      // The southern tower catches light from the bright gap above the roofs.
+      float sunEdge=smoothstep(8.6,13.2,localSite.z)*smoothstep(6.,28.,localSite.y);
+      bounce+=.65*sunEdge*openSky;
+      if(kind==8 || kind==9) bounce+=.87*rim;
+      if(kind==7) bounce*=.71;
+      if(kind==14 || kind==4) bounce*=.58;
+      outgoingLight+=diffuseColor.rgb*vec3(1.,.77,.52)*tower*bounce*(1.+.15*stone+carving);
+    }
+  #endif
 `;
 
 export function cathedralMaterial(maps, retouch) {
@@ -247,6 +352,7 @@ export function cathedralMaterial(maps, retouch) {
         vec3 albedo = surfaceColour(kind,metres,grain,relief,finish);
         diffuseColor.rgb = retouch ? painted(albedo,kind,localSite,metres,grain) : albedo;
       `)
+      .replace('#include <opaque_fragment>',morning+'\n#include <opaque_fragment>')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(finish,.18,1.);')
       .replace('#include <normal_fragment_maps>',`
         // Surface gradient of the relief in metres (Mikkelsen).
